@@ -1,0 +1,19 @@
+# Normaliza finales de línea: los scripts que se ejecutan dentro de Linux
+# (init de PostgreSQL, contenedores) deben quedarse en LF aunque el clon sea Windows.
+* text=auto
+
+*.sh text eol=lf
+*.sql text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
+
+# Artefactos binarios
+*.dump binary
+*.bak binary
+*.gz binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary

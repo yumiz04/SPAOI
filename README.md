@@ -6,10 +6,11 @@ ejecuta decisiones operativas.
 
 ## Estado
 
-H01 completada: repositorio limpio, estructura base y estrategia de ramas. H02 en curso:
-`compose.yaml` levanta PostgreSQL 16 + pgvector y el perfil opcional de Ollama; los servicios
-`backend` y `frontend` llegan en H06 y H07. El prototipo anterior queda archivado en el tag
-`legacy-v0`.
+H01 completada: repositorio limpio, estructura base y estrategia de ramas. H02 completada:
+`compose.yaml` levanta PostgreSQL 16 + pgvector y el perfil opcional de Ollama. H04 completada:
+AdventureWorks se restaura al crear el volumen, con diccionario de datos y once consultas de
+referencia. Los servicios `backend` y `frontend` llegan en H06 y H07. El prototipo anterior
+queda archivado en el tag `legacy-v0`.
 
 ## Stack
 
@@ -41,6 +42,8 @@ herramientas del agente llaman a `selectors`/`services`, nunca al ORM ni a SQL.
 
 - [Guía de desarrollo](docs/GUIA_DESARROLLO.md)
 - [Especificación funcional](docs/Especificacion_Sistema_Inteligente_Inventarios.md)
+- [Diccionario de datos de AdventureWorks](docs/database/diccionario_datos.md)
+- [Consultas de referencia de los 11 casos de uso](database/scripts/referencia/README.md)
 - [Backlog del equipo](docs/backlog/BACKLOG.md)
 - [Decisiones de arquitectura (ADR)](docs/architecture/adr/)
 - Reglas obligatorias del proyecto: [AGENTS.md](AGENTS.md)
@@ -55,19 +58,26 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 docker compose up -d db
 docker compose ps
 docker compose exec db psql -U app_user -d inventory -c "\dx"
+docker compose exec db psql -U app_user -d inventory -c "SELECT count(*) FROM sales.salesorderheader;"
 docker compose down         # conserva el volumen; `docker compose down -v` borra los datos
 ```
 
 | Servicio | Puerto host | Estado |
 |---|---|---|
-| `db` | 5432 (`DB_PORT`) | H02: PostgreSQL 16 + pgvector, healthcheck y volumen `db_data` |
+| `db` | 5432 (`DB_PORT`) | PostgreSQL 16 + pgvector, AdventureWorks restaurada, `aw_reader` de solo lectura |
 | `ollama` | 11434 | H02, perfil `ollama` |
 | `backend` | 8000 | H06 |
 | `frontend` | 5173 | H07 |
 
-`docker compose up -d db` crea la extensión `vector` al inicializar el volumen (script
-`database/scripts/init/00_extensions.sql`). La importación de AdventureWorks y el usuario
-`aw_reader` llegan en H04.
+Al inicializar el volumen, `database/scripts/init/` crea la extensión `vector`, restaura
+AdventureWorks desde `database/adventureworks/adventureworks.dump` y crea el usuario
+`aw_reader`. La restauración tarda unos segundos; si la consulta de recuento devuelve
+`31465`, la base está lista. Para recargar los datos: `docker compose down -v` y de nuevo
+`docker compose up -d db`.
+
+AdventureWorks se consulta con `aw_reader` (solo `SELECT`); `app_user` es el usuario de la
+aplicación y de las migraciones de Django. Las credenciales de desarrollo por defecto
+(`change_me`) sirven sólo en local y se cambian en `.env`.
 
 LLM local (opcional):
 
