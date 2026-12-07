@@ -6,9 +6,10 @@ ejecuta decisiones operativas.
 
 ## Estado
 
-H01 completada: repositorio limpio, estructura base y estrategia de ramas. Todavía no hay
-código de Django, React ni Docker; llega en H02 (Compose), H06 (backend) y H07 (login web).
-El prototipo anterior queda archivado en el tag `legacy-v0`.
+H01 completada: repositorio limpio, estructura base y estrategia de ramas. H02 en curso:
+`compose.yaml` levanta PostgreSQL 16 + pgvector y el perfil opcional de Ollama; los servicios
+`backend` y `frontend` llegan en H06 y H07. El prototipo anterior queda archivado en el tag
+`legacy-v0`.
 
 ## Stack
 
@@ -46,9 +47,37 @@ herramientas del agente llaman a `selectors`/`services`, nunca al ORM ni a SQL.
 
 ## Puesta en marcha
 
-Pendiente de H02: el entorno se levantará con `docker compose up --build` una vez exista
-`compose.yaml`. Copia `.env.example` a `.env` y completa tus valores locales; `.env` está
-ignorado por Git.
+Requisitos: Docker con Compose v2. Copia `.env.example` a `.env` y ajusta tus valores
+locales; `.env` está ignorado por Git.
+
+```bash
+cp .env.example .env        # PowerShell: Copy-Item .env.example .env
+docker compose up -d db
+docker compose ps
+docker compose exec db psql -U app_user -d inventory -c "\dx"
+docker compose down         # conserva el volumen; `docker compose down -v` borra los datos
+```
+
+| Servicio | Puerto host | Estado |
+|---|---|---|
+| `db` | 5432 (`DB_PORT`) | H02: PostgreSQL 16 + pgvector, healthcheck y volumen `db_data` |
+| `ollama` | 11434 | H02, perfil `ollama` |
+| `backend` | 8000 | H06 |
+| `frontend` | 5173 | H07 |
+
+`docker compose up -d db` crea la extensión `vector` al inicializar el volumen (script
+`database/scripts/init/00_extensions.sql`). La importación de AdventureWorks y el usuario
+`aw_reader` llegan en H04.
+
+LLM local (opcional):
+
+```bash
+docker compose --profile ollama up -d
+```
+
+Descarga `OLLAMA_MODEL` (por defecto `qwen3:8b`) en el volumen `ollama_models`; solo la
+primera vez. `docker compose up --build` con `backend` y `frontend` funcionará cuando
+existan H06 y H07.
 
 ## Ramas y commits
 
