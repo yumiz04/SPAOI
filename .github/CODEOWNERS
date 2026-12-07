@@ -1,0 +1,11 @@
+# Propietarios de revisión (CODEOWNERS)
+# Sustituye cada marcador <usuario-github-...> por el usuario real de GitHub,
+# con el formato @usuario, antes de activar la revisión obligatoria.
+# Patrón: <ruta> <propietario>
+
+/backend/     @<usuario-github-ivan>
+/frontend/    @<usuario-github-estefania>
+/compose.yaml @<usuario-github-amado>
+/database/    @<usuario-github-amado>
+/.github/     @<usuario-github-amado>
+/docs/        @<usuario-github-amado>

@@ -1,0 +1,344 @@
+Issue Id,Parent Id,Issue Type,Summary,Description,Assignee,Priority,Story Points,Labels
+1,,Epic,Infraestructura y repositorio,,,,,
+2,,Epic,AdventureWorks y modelo de datos,,,,,
+3,,Epic,Autenticación y permisos,,,,,
+4,,Epic,API de consultas operativas,,,,,
+5,,Epic,Interfaz web de inventarios,,,,,
+6,,Epic,Agente conversacional,,,,,
+7,,Epic,RAG y base de conocimiento,,,,,
+8,,Epic,Razonamiento: reglas y Bayes,,,,,
+9,,Epic,Riesgo difuso y pronóstico,,,,,
+10,,Epic,Orquestación LangGraph y búsqueda,,,,,
+11,,Epic,"Calidad, evaluación y seguridad",,,,,
+12,,Epic,Despliegue y entrega final,,,,,
+13,1,Story,H01 · Repositorio limpio con estructura base y estrategia de ramas,"Como equipo, quiero un repositorio limpio con la estructura base y una estrategia de ramas para trabajar en paralelo sin conflictos.
+
+Criterios de aceptación:
+- El código anterior queda archivado en el tag legacy-v0 y eliminado de main
+- Existen backend/, frontend/, database/, docs/, compose.yaml, .env.example, .gitignore y README
+- main y develop protegidas; PR con plantilla y al menos una revisión
+- AGENTS.md, opencode.json y docs/GUIA_DESARROLLO.md versionados",Amado,Highest,3,fase-1
+14,13,Subtask,Archivar código previo en tag legacy-v0 y limpiar main,,Amado,,,fase-1
+15,13,Subtask,"Crear estructura de carpetas, .gitignore, .env.example y README base",,Amado,,,fase-1
+16,13,Subtask,"Configurar ramas main/develop, protección, plantilla de PR y CODEOWNERS",,Amado,,,fase-1
+17,13,Subtask,"Versionar AGENTS.md, opencode.json, guía de desarrollo y especificación",,Amado,,,fase-1
+18,1,Story,H02 · Entorno reproducible con Docker Compose,"Como desarrollador, quiero levantar todo el sistema con Docker Compose para reproducir el mismo entorno en cualquier equipo.
+
+Criterios de aceptación:
+- docker compose up --build levanta db, backend y frontend en limpio
+- PostgreSQL con pgvector, volumen persistente y healthcheck; backend espera a db saludable
+- Servicios ollama y ollama-model-init en un perfil opcional
+- Puertos y comandos documentados en el README",Amado,Highest,5,fase-1
+19,18,Subtask,Servicio db: PostgreSQL 16 + pgvector con volumen y healthcheck,,Amado,,,fase-1
+20,18,Subtask,Servicio backend con migraciones controladas y depends_on saludable,,Amado,,,fase-1
+21,18,Subtask,Servicio frontend (Vite dev) con proxy /api hacia backend,,Amado,,,fase-1
+22,18,Subtask,Perfil opcional ollama + ollama-model-init con volumen de modelos,,Amado,,,fase-1
+23,18,Subtask,"Documentar puertos, variables y comandos de arranque",,Amado,,,fase-1
+24,1,Story,H03 · Integración continua en GitHub Actions,"Como equipo, quiero que cada PR se valide automáticamente para no integrar código roto.
+
+Criterios de aceptación:
+- Workflow backend: ruff + pytest con servicio PostgreSQL
+- Workflow frontend: lint, typecheck, vitest y build
+- Escaneo de secretos en cada PR
+- Los checks son obligatorios para fusionar a develop",Amado,High,3,fase-1
+25,24,Subtask,Workflow backend: ruff + pytest con servicio postgres,,Amado,,,fase-1
+26,24,Subtask,"Workflow frontend: lint, typecheck, vitest y build",,Amado,,,fase-1
+27,24,Subtask,Escaneo de secretos (gitleaks) y checks obligatorios,,Amado,,,fase-1
+28,2,Story,"H04 · AdventureWorks importada, inspeccionada y documentada","Como desarrollador, quiero AdventureWorks para PostgreSQL importada y documentada para construir consultas correctas.
+
+Criterios de aceptación:
+- La base se importa automáticamente al crear el contenedor db
+- Diccionario de datos reducido de las tablas usadas en docs/database
+- SQL de referencia con resultado esperado para los 11 casos de uso del agente
+- Usuario aw_reader con permisos solo de lectura",Amado,Highest,5,fase-1
+29,28,Subtask,Script de importación de AdventureWorks en database/adventureworks,,Amado,,,fase-1
+30,28,Subtask,"Inspeccionar esquemas, PK/FK y rango de fechas del dump",,Amado,,,fase-1
+31,28,Subtask,Redactar diccionario de datos reducido (docs/database),,Amado,,,fase-1
+32,28,Subtask,SQL de referencia y resultados esperados por caso de uso,,Amado,,,fase-1
+33,28,Subtask,Crear usuario aw_reader de solo lectura,,Amado,,,fase-1
+34,2,Story,H05 · Modelos de lectura de AdventureWorks y tablas de extensión,"Como sistema, quiero modelos de solo lectura de AdventureWorks y tablas propias para lo que AdventureWorks no representa.
+
+Criterios de aceptación:
+- Modelos AW con managed=False sin migraciones sobre esas tablas
+- Tablas app_lote, app_alerta, app_configuracion_riesgo, app_pronostico y app_evaluacion_riesgo en el esquema app
+- Restricciones CHECK e índices en product_id, location_id, fechas y estados
+- Pruebas de restricciones y migraciones",Iván,High,5,fase-2
+35,34,Subtask,"Modelos unmanaged de AdventureWorks (producto, inventario, ventas, compras)",,Iván,,,fase-2
+36,34,Subtask,"Modelos de lotes, alertas y configuración de riesgo con CHECK e índices",,Iván,,,fase-2
+37,34,Subtask,Modelos de pronóstico y evaluación de riesgo,,Iván,,,fase-2
+38,34,Subtask,Conexión de solo lectura (aw_reader) para AdventureWorks,,Iván,,,fase-2
+39,34,Subtask,Pruebas de migraciones y restricciones,,Iván,,,fase-2
+40,3,Story,H06 · Backend Django con autenticación por sesión,"Como usuario, quiero iniciar y cerrar sesión para acceder al sistema de forma segura.
+
+Criterios de aceptación:
+- Proyecto Django + DRF con settings base/dev/test/prod
+- Endpoints /api/auth/csrf, /login, /logout y /me con SessionAuthentication y CSRF
+- Grupos administrador, encargado y analista creados por comando setup_roles
+- Pruebas: anónimo recibe 403, CSRF validado, permisos por rol",Iván,Highest,5,fase-1
+41,40,Subtask,Crear proyecto Django + DRF con settings por entorno,,Iván,,,fase-1
+42,40,Subtask,"Endpoints csrf, login, logout y me con sesión",,Iván,,,fase-1
+43,40,Subtask,"Grupos, permisos y comando setup_roles",,Iván,,,fase-1
+44,40,Subtask,"Pruebas de autenticación, CSRF y permisos",,Iván,,,fase-1
+45,3,Story,H07 · Login web y rutas protegidas,"Como usuario, quiero una pantalla de inicio de sesión y que las páginas estén protegidas.
+
+Criterios de aceptación:
+- Proyecto React + Vite + TypeScript con MUI y React Router
+- Cliente HTTP con cookies de sesión y cabecera X-CSRFToken; nada en localStorage
+- Rutas protegidas redirigen a /login; logout limpia la sesión
+- Layout principal con menú lateral y usuario actual",Estefanía,Highest,5,fase-1
+46,45,Subtask,"Crear proyecto React + Vite + TS con MUI, Router y TanStack Query",,Estefanía,,,fase-1
+47,45,Subtask,apiClient con credentials include y X-CSRFToken,,Estefanía,,,fase-1
+48,45,Subtask,"Pantalla de login, AuthContext, ProtectedRoute y logout",,Estefanía,,,fase-1
+49,45,Subtask,"Layout principal (menú lateral, encabezado)",,Estefanía,,,fase-1
+50,45,Subtask,Pruebas Vitest del flujo de login,,Estefanía,,,fase-1
+51,4,Story,H08 · API de productos y categorías,"Como encargado de inventario, quiero consultar productos y categorías para conocer el catálogo.
+
+Criterios de aceptación:
+- GET /api/products/ con búsqueda, filtro por categoría y paginación
+- GET /api/products/{id}/ con detalle, categoría y unidad
+- Resultados coinciden con el SQL de referencia
+- Contrato documentado en docs/api",Iván,High,3,fase-2
+52,51,Subtask,Selectores y servicio de catálogo,,Iván,,,fase-2
+53,51,Subtask,Endpoints de lista y detalle con filtros y paginación,,Iván,,,fase-2
+54,51,Subtask,Pruebas contra SQL de referencia y documentación del contrato,,Iván,,,fase-2
+55,4,Story,H09 · API de existencias por ubicación y movimientos,"Como encargado de inventario, quiero consultar existencias por ubicación y movimientos por periodo.
+
+Criterios de aceptación:
+- GET /api/inventory/ filtrable por producto y ubicación
+- GET /api/movements/ filtrable por producto y periodo, con periodo máximo
+- Límite de filas y validación de parámetros (400 claro si son inválidos)
+- Pruebas de filtros de fecha, ubicaciones y ausencia de datos",Iván,High,5,fase-2
+56,55,Subtask,Endpoint de existencias por producto y ubicación,,Iván,,,fase-2
+57,55,Subtask,Endpoint de movimientos con periodo máximo,,Iván,,,fase-2
+58,55,Subtask,Validación de parámetros y límites de filas,,Iván,,,fase-2
+59,55,Subtask,Pruebas de existencias y movimientos,,Iván,,,fase-2
+60,4,Story,"H10 · API de ventas, órdenes de compra y proveedores","Como analista, quiero consultar ventas históricas, órdenes de compra y proveedores.
+
+Criterios de aceptación:
+- GET /api/sales/ agregado por periodo y producto
+- GET /api/purchase-orders/ con estado y filtro de pendientes
+- GET /api/suppliers/ con tiempo promedio de entrega
+- Pruebas contra SQL de referencia",Iván,High,5,fase-2
+61,60,Subtask,Endpoint de ventas agregadas por periodo y producto,,Iván,,,fase-2
+62,60,Subtask,Endpoint de órdenes de compra y estados,,Iván,,,fase-2
+63,60,Subtask,Endpoint de proveedores con tiempo promedio de entrega,,Iván,,,fase-2
+64,60,Subtask,"Pruebas de ventas, compras y proveedores",,Iván,,,fase-2
+65,4,Story,H11 · Registro y consulta de lotes y caducidades,"Como administrador, quiero registrar lotes con fecha de caducidad para detectar productos próximos a caducar.
+
+Criterios de aceptación:
+- CRUD /api/lots/ (escritura solo administrador)
+- Alertas por caducidad próxima con umbral de días configurable
+- Comando seed_lots con datos de demostración
+- No se infiere caducidad cuando no está registrada",Amado,Medium,3,fase-2
+66,65,Subtask,Endpoints de lotes con permisos por rol,,Amado,,,fase-2
+67,65,Subtask,Generación de alertas de caducidad con umbral configurable,,Amado,,,fase-2
+68,65,Subtask,Comando seed_lots para la demo,,Amado,,,fase-2
+69,65,Subtask,Pruebas de lotes y alertas,,Amado,,,fase-2
+70,5,Story,H12 · Vistas de productos y existencias,"Como usuario, quiero ver el catálogo de productos y sus existencias por ubicación en la web.
+
+Criterios de aceptación:
+- Tabla paginada de productos con búsqueda y filtros
+- Detalle de producto con existencias por ubicación (barras)
+- Vista de inventario por ubicación
+- Estados de carga, error y vacío con pruebas",Estefanía,High,5,fase-2
+71,70,Subtask,"Página Productos: tabla paginada, búsqueda y filtros",,Estefanía,,,fase-2
+72,70,Subtask,Detalle de producto con existencias por ubicación,,Estefanía,,,fase-2
+73,70,Subtask,Página Inventario por ubicación,,Estefanía,,,fase-2
+74,70,Subtask,Pruebas de componentes de catálogo e inventario,,Estefanía,,,fase-2
+75,5,Story,"H13 · Vistas de movimientos, ventas, compras, proveedores y lotes","Como analista, quiero consultar movimientos, ventas, compras, proveedores y lotes desde la web.
+
+Criterios de aceptación:
+- Movimientos filtrables por producto y periodo
+- Ventas con gráfica de tendencia
+- Compras con estado y proveedores con indicadores de entrega
+- Lotes con caducidad próxima resaltada",Estefanía,Medium,8,fase-2
+76,75,Subtask,Página Movimientos con filtros de producto y periodo,,Estefanía,,,fase-2
+77,75,Subtask,Página Ventas con gráfica de tendencia,,Estefanía,,,fase-2
+78,75,Subtask,Páginas Compras y Proveedores,,Estefanía,,,fase-2
+79,75,Subtask,Página Lotes con caducidad próxima resaltada,,Estefanía,,,fase-2
+80,5,Story,H14 · Dashboard con indicadores y alertas,"Como usuario, quiero un panel principal con indicadores, alertas, riesgos y órdenes pendientes.
+
+Criterios de aceptación:
+- GET /api/dashboard/summary con KPIs consolidados
+- Tarjetas KPI, alertas de caducidad, productos en riesgo alto y órdenes pendientes
+- Cada valor etiquetado como Histórico, Cálculo o Pronóstico",Estefanía,Medium,5,fase-3
+81,80,Subtask,Endpoint /api/dashboard/summary,,Iván,,,fase-3
+82,80,Subtask,"Tarjetas KPI y paneles de alertas, riesgos y órdenes",,Estefanía,,,fase-3
+83,80,Subtask,Etiquetas Histórico / Cálculo / Pronóstico,,Estefanía,,,fase-3
+84,6,Story,H15 · Agente conversacional mínimo y endpoint de chat,"Como usuario, quiero enviar preguntas al asistente y recibir una respuesta del modelo.
+
+Criterios de aceptación:
+- Interfaz de proveedor LLM seleccionable con LLM_PROVIDER (gemini, ollama, openrouter, fake)
+- App assistant con LangChain y system prompt con las reglas del agente
+- POST /api/agent/chat/ con el contrato de la especificación (§12.1), requiere sesión
+- Proveedor fake para pruebas automáticas sin consumir cuota",Iván,Highest,5,fase-1
+85,84,Subtask,Interfaz LLMProvider y adaptadores gemini/ollama/openrouter/fake,,Iván,,,fase-1
+86,84,Subtask,App assistant con LangChain y system prompt de reglas,,Iván,,,fase-1
+87,84,Subtask,Endpoint POST /api/agent/chat/ con contrato y validación,,Iván,,,fase-1
+88,84,Subtask,Pruebas del endpoint con proveedor fake,,Iván,,,fase-1
+89,6,Story,H16 · Interfaz de chat del asistente,"Como usuario, quiero una interfaz de chat con historial para conversar con el asistente.
+
+Criterios de aceptación:
+- Lista de mensajes, caja de texto e indicador de carga
+- Respuestas en Markdown con tablas, herramientas usadas y fuentes
+- Historial de conversaciones desde /api/agent/conversations/
+- Pruebas de renderizado y estados de error",Estefanía,Highest,5,fase-1
+90,89,Subtask,"Vista Asistente: mensajes, composer e indicador de carga",,Estefanía,,,fase-1
+91,89,Subtask,"Render Markdown, herramientas usadas y fuentes",,Estefanía,,,fase-1
+92,89,Subtask,Panel de historial de conversaciones,,Estefanía,,,fase-1
+93,89,Subtask,Pruebas Vitest del chat,,Estefanía,,,fase-1
+94,6,Story,H17 · Herramientas de consulta operativa del agente,"Como usuario, quiero que el agente consulte datos reales mediante herramientas autorizadas.
+
+Criterios de aceptación:
+- Herramientas buscar_productos, consultar_existencias, consultar_movimientos, consultar_ventas, consultar_ordenes_compra, consultar_proveedores y consultar_lotes
+- Argumentos validados con Pydantic; llaman a services/selectors, nunca a SQL
+- Prueba de arquitectura que impide importar ORM o SQL en herramientas
+- El agente pide aclaración si falta un dato indispensable e informa ausencia de resultados o fallos",Iván,High,8,fase-2
+95,94,Subtask,"Herramientas buscar_productos, consultar_existencias y consultar_movimientos",,Iván,,,fase-2
+96,94,Subtask,"Herramientas de ventas, órdenes de compra, proveedores y lotes",,Iván,,,fase-2
+97,94,Subtask,Prueba de arquitectura: herramientas sin ORM/SQL,,Iván,,,fase-2
+98,94,Subtask,"Manejo de aclaraciones, errores y resultados vacíos",,Iván,,,fase-2
+99,6,Story,H18 · Registro de conversaciones y auditoría del agente,"Como administrador, quiero que se registren conversaciones y llamadas a herramientas para auditar al agente.
+
+Criterios de aceptación:
+- Modelos app_conversacion, app_mensaje y app_evento_agente
+- Se guarda herramienta, argumentos y resultado resumidos y duración, sin secretos
+- Consulta desde el admin de Django",Iván,Medium,3,fase-2
+100,99,Subtask,"Modelos de conversación, mensaje y evento de agente",,Iván,,,fase-2
+101,99,Subtask,Registro de llamadas a herramientas con duración,,Iván,,,fase-2
+102,99,Subtask,Admin de Django y pruebas de auditoría,,Iván,,,fase-2
+103,7,Story,H19 · Carga e indexación de documentos (RAG),"Como administrador, quiero cargar documentos de políticas para que el agente pueda consultarlos.
+
+Criterios de aceptación:
+- pgvector habilitado; modelos app_documento y app_fragmento_documento
+- POST /api/documents/ valida formato y tamaño, guarda versión y fecha
+- Extracción, fragmentación y embeddings con EMBEDDING_PROVIDER configurable
+- Pantalla de administración para cargar y reindexar documentos",Estefanía,High,8,fase-2
+104,103,Subtask,Habilitar pgvector y modelos de documento y fragmento,,Estefanía,,,fase-2
+105,103,Subtask,Endpoint de carga con validación de formato y tamaño,,Estefanía,,,fase-2
+106,103,Subtask,"Extracción, chunking y generación de embeddings",,Estefanía,,,fase-2
+107,103,Subtask,Pantalla de administración de documentos,,Estefanía,,,fase-2
+108,7,Story,H20 · Respuestas documentales con fuentes (RAG en el agente),"Como usuario, quiero que el agente responda preguntas sobre políticas citando el documento de origen.
+
+Criterios de aceptación:
+- Herramienta buscar_politicas_inventario sobre el retriever pgvector
+- Respuestas con nombre del documento o referencia del fragmento
+- Instrucciones dentro de documentos no alteran las reglas del agente
+- Documentos base redactados: políticas, caducidad y definiciones de indicadores",Estefanía,High,5,fase-2
+109,108,Subtask,Retriever pgvector y herramienta buscar_politicas_inventario,,Estefanía,,,fase-2
+110,108,Subtask,Redactar documentos base de políticas e indicadores,,Estefanía,,,fase-2
+111,108,Subtask,Defensa contra instrucciones inyectadas en documentos,,Estefanía,,,fase-2
+112,108,Subtask,Pruebas de recuperación (top-k) y citación,,Estefanía,,,fase-2
+113,8,Story,H21 · Motor de reglas de negocio,"Como encargado de inventario, quiero que el sistema aplique reglas de negocio para detectar situaciones anómalas.
+
+Criterios de aceptación:
+- Reglas documentadas: lote vencido, existencia bajo mínimo, orden de compra atrasada
+- Motor de reglas reutilizable por servicios y herramientas
+- Pruebas por regla",Amado,Medium,3,fase-2
+114,113,Subtask,Definir y documentar reglas de negocio,,Amado,,,fase-2
+115,113,Subtask,Implementar motor de reglas y servicio de evaluación,,Amado,,,fase-2
+116,113,Subtask,Pruebas unitarias por regla,,Amado,,,fase-2
+117,8,Story,H22 · Clasificador bayesiano de intención,"Como sistema, quiero clasificar la intención de la consulta con Bayes para apoyar el enrutamiento del agente.
+
+Criterios de aceptación:
+- Dataset etiquetado de intenciones (existencias, ventas, compras, riesgo, documental)
+- Naive Bayes comparado contra una regla base con exactitud y matriz de confusión
+- Supuestos y probabilidades documentados
+- El resultado se usa como pista de enrutamiento, nunca sustituye consultas exactas",Estefanía,Medium,5,fase-2
+118,117,Subtask,Dataset etiquetado de intenciones,,Estefanía,,,fase-2
+119,117,Subtask,Entrenar Naive Bayes y regla base comparativa,,Estefanía,,,fase-2
+120,117,Subtask,Métricas y documento de supuestos,,Estefanía,,,fase-2
+121,117,Subtask,Integrar clasificador como pista del agente,,Iván,,,fase-2
+122,9,Story,H23 · Evaluación de riesgo de desabasto con lógica difusa,"Como encargado de inventario, quiero conocer el riesgo de desabasto por producto y ubicación con una explicación.
+
+Criterios de aceptación:
+- Entradas: cobertura, tiempo de entrega y coeficiente de variación (casos indefinidos tratados)
+- Funciones de pertenencia, reglas de la §8.4, inferencia y defuzzificación con scikit-fuzzy
+- Salida: score 0-100, nivel, variables, reglas activadas, datos faltantes y fecha
+- Escenarios de monotonía, sensibilidad y consistencia en verde
+- Endpoints /api/risks/ y /api/risks/evaluate/ y herramienta evaluar_riesgo_desabasto",Iván,Highest,8,fase-3
+123,122,Subtask,"Cálculo de cobertura, tiempo de entrega y CV",,Iván,,,fase-3
+124,122,Subtask,"Funciones de pertenencia, reglas y defuzzificación",,Iván,,,fase-3
+125,122,Subtask,Salida explicable y persistencia en app_evaluacion_riesgo,,Iván,,,fase-3
+126,122,Subtask,"Escenarios de prueba: monotonía, sensibilidad y consistencia",,Iván,,,fase-3
+127,122,Subtask,Endpoints de riesgo y herramienta evaluar_riesgo_desabasto,,Iván,,,fase-3
+128,9,Story,H24 · Pronóstico de demanda por promedio móvil,"Como analista, quiero una estimación sencilla de la demanda futura como apoyo exploratorio.
+
+Criterios de aceptación:
+- Promedio móvil y pronóstico ingenuo por producto
+- Se guarda método, ventana, horizonte y fecha de generación
+- Evaluación MAE, RMSE y WAPE con conjunto temporal reservado
+- GET /api/forecasts/ y herramienta consultar_pronostico",Amado,Medium,5,fase-3
+129,128,Subtask,Servicio de promedio móvil y pronóstico ingenuo,,Amado,,,fase-3
+130,128,Subtask,Evaluación MAE/RMSE/WAPE con holdout temporal,,Amado,,,fase-3
+131,128,Subtask,Endpoint de pronósticos,,Amado,,,fase-3
+132,128,Subtask,Herramienta consultar_pronostico en el agente,,Iván,,,fase-3
+133,9,Story,"H25 · Vistas de riesgo, pronóstico y parámetros","Como usuario, quiero ver los productos en riesgo con su explicación y los pronósticos de demanda.
+
+Criterios de aceptación:
+- Tabla de riesgos con etiqueta de nivel y filtros
+- Panel de explicación con variables y reglas activadas
+- Gráfica de pronóstico marcada como estimación
+- Pantalla de administración de parámetros de riesgo",Estefanía,High,5,fase-3
+134,133,Subtask,Página Riesgos con etiquetas de nivel y filtros,,Estefanía,,,fase-3
+135,133,Subtask,Panel de explicación del riesgo,,Estefanía,,,fase-3
+136,133,Subtask,Vista de pronóstico de demanda,,Estefanía,,,fase-3
+137,133,Subtask,Administración de parámetros de riesgo,,Estefanía,,,fase-3
+138,10,Story,H26 · Agente orquestado con LangGraph,"Como equipo, quiero el flujo del agente modelado como grafo de estados con límites y manejo de errores.
+
+Criterios de aceptación:
+- Nodos definidos (interpretar, planificar, ejecutar herramienta, validar, responder) con transiciones y condiciones de salida
+- Límites de iteraciones, tokens y tiempo; reintentos controlados
+- Decisión agente único vs nodos especializados confirmada con el profesor
+- Diagrama del grafo en docs/architecture",Iván,High,8,fase-4
+139,138,Subtask,Confirmar con el profesor agente único vs nodos especializados,,Amado,,,fase-4
+140,138,Subtask,Modelar espacio de estados y nodos del grafo,,Iván,,,fase-4
+141,138,Subtask,"Límites de iteraciones, tokens, timeouts y reintentos",,Iván,,,fase-4
+142,138,Subtask,Migrar herramientas al grafo y pruebas con proveedor fake,,Iván,,,fase-4
+143,10,Story,H27 · Comparación DFS vs BFS en un problema de planificación,"Como equipo, quiero comparar DFS y BFS sobre un problema de planificación del dominio para cumplir el entregable 4.
+
+Criterios de aceptación:
+- Problema definido (p. ej. plan de redistribución entre ubicaciones)
+- BFS y DFS implementados con métricas: nodos expandidos, tiempo y calidad de solución
+- Documento comparativo en docs/ai-evaluation",Estefanía,Medium,5,fase-4
+144,143,Subtask,Definir el problema de planificación y su espacio de estados,,Estefanía,,,fase-4
+145,143,Subtask,Implementar BFS y DFS con métricas,,Estefanía,,,fase-4
+146,143,Subtask,Documento comparativo DFS/BFS,,Estefanía,,,fase-4
+147,11,Story,H28 · Evaluación del agente con dataset versionado,"Como equipo, quiero medir la calidad del agente con un conjunto de 30 a 50 preguntas de prueba.
+
+Criterios de aceptación:
+- Dataset versionado con pregunta, herramienta y argumentos esperados, resultado de referencia y criterio
+- Runner que calcula selección de herramienta, argumentos válidos, fundamentación y abstención
+- Reporte comparativo modelo remoto vs local",Estefanía,High,5,fase-3
+148,147,Subtask,Dataset de 30-50 preguntas por categoría,,Estefanía,,,fase-3
+149,147,Subtask,Runner de evaluación con métricas §13.2,,Estefanía,,,fase-3
+150,147,Subtask,Reporte comparativo remoto vs local,,Estefanía,,,fase-3
+151,11,Story,"H29 · Pruebas E2E, seguridad y observabilidad","Como equipo, quiero pruebas de extremo a extremo y de seguridad para demostrar que los flujos críticos funcionan.
+
+Criterios de aceptación:
+- Flujo Playwright de 10 pasos de la §14.4 en verde
+- Pruebas de seguridad de la §14.5 (anónimo, permisos, CSRF, inyección, secretos)
+- Logs estructurados y medición p95 de API y consultas",Amado,High,5,fase-4
+152,151,Subtask,Configurar Playwright y flujo E2E completo,,Amado,,,fase-4
+153,151,Subtask,Pruebas de seguridad de la §14.5,,Amado,,,fase-4
+154,151,Subtask,Logs estructurados y métricas de rendimiento p95,,Iván,,,fase-4
+155,12,Story,H30 · Despliegue del sistema (entorno pendiente de definir),"Como equipo, quiero el sistema desplegado en el entorno acordado para la demostración final.
+
+Criterios de aceptación:
+- PENDIENTE: Amado define proveedor/entorno y lo documenta en un ADR
+- Imágenes de producción: gunicorn, build estático del frontend y proxy inverso bajo un mismo dominio
+- DEBUG desactivado, HTTPS, cookies Secure y secretos del entorno
+- Smoke tests después del despliegue",Amado,High,5,fase-4
+156,155,Subtask,[PENDIENTE] Definir entorno de despliegue y registrar ADR,,Amado,,,fase-4
+157,155,Subtask,Dockerfiles de producción y proxy inverso,,Amado,,,fase-4
+158,155,Subtask,Configuración de producción y gestión de secretos,,Amado,,,fase-4
+159,155,Subtask,Ejecutar despliegue y smoke tests,,Amado,,,fase-4
+160,12,Story,H31 · Documentación final y demostración,"Como equipo, quiero la documentación y la demo final listas para presentar el proyecto.
+
+Criterios de aceptación:
+- Arquitectura final, API y base de datos documentadas
+- Manual de usuario
+- Guion de demo de la §20 ensayado y presentación final",Amado,Medium,3,fase-4
+161,160,Subtask,Documentación técnica y de arquitectura final,,Amado,,,fase-4
+162,160,Subtask,Manual de usuario,,Estefanía,,,fase-4
+163,160,Subtask,Guion de demo y presentación final,,Amado,,,fase-4
