@@ -59,8 +59,8 @@ desktop.ini
 # --- Datos, artefactos y reportes ---
 *.log
 backups/
+database/adventureworks/build/
 database/adventureworks/*.bak
-database/adventureworks/*.dump
 database/adventureworks/*.sql.gz
 playwright-report/
 test-results/

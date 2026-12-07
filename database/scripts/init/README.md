@@ -2,10 +2,13 @@
 
 Este directorio se monta en `/docker-entrypoint-initdb.d` del servicio `db` de
 `compose.yaml`. La imagen oficial de PostgreSQL ejecuta los archivos **solo cuando el
-volumen `db_data` está vacío**, en orden alfabético.
+volumen `db_data` está vacío**, en orden alfabético:
 
 - `00_extensions.sql`: habilita pgvector (`CREATE EXTENSION vector`).
-- H04 añadirá aquí la importación de AdventureWorks y el usuario `aw_reader` de solo lectura.
+- `01_adventureworks.sh`: restaura `database/adventureworks/adventureworks.dump` (68 tablas de
+  los esquemas `person`, `humanresources`, `production`, `purchasing` y `sales`).
+- `02_aw_reader.sh`: crea el rol `aw_reader` con contraseña de `AW_DB_PASSWORD`, le da `USAGE`
+  y `SELECT` sobre los cinco esquemas y fuerza `default_transaction_read_only = on`.
 
 Para volver a ejecutar los scripts hay que borrar los datos:
 
@@ -14,4 +17,11 @@ docker compose down -v
 docker compose up -d db
 ```
 
-No incluir credenciales reales en estos archivos: se versionan.
+Si el volumen parece no borrarse en Docker Desktop (los datos siguen ahí), vacíalo a mano:
+
+```bash
+docker run --rm -v spaoi_db_data:/d alpine sh -c "rm -rf /d/*"
+```
+
+No incluir credenciales reales en estos archivos: se versionan. Los valores por defecto de
+desarrollo (`change_me`) se toman de `.env` y no son válidos para producción.

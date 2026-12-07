@@ -7,11 +7,15 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-inventory}
       POSTGRES_USER: ${POSTGRES_USER:-app_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      AW_DB_USER: ${AW_DB_USER:-aw_reader}
+      AW_DB_PASSWORD: ${AW_DB_PASSWORD:-change_me}
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./database/scripts/init:/docker-entrypoint-initdb.d:ro
+      - ./database/scripts/referencia:/referencia:ro
+      - ./database/adventureworks:/adventureworks:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
