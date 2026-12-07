@@ -8,7 +8,7 @@ from openai import OpenAI
 load_dotenv()
 client = OpenAI(api_key=os.getenv("API_OPENCODE_KEY"), base_url=os.getenv("API_OPENCODE_URL"))
 MODEL = os.getenv("API_OPENCODE_MODEL")
-MAX_TOKENS = int(os.getenv("API_OPENCODE_MAX_TOKENS", "4000"))
+MAX_TOKENS = int(os.getenv("API_OPENCODE_MAX_TOKENS", "8000"))
 
 inventario = InventoryTools()
 
@@ -39,7 +39,7 @@ _OP = {
 
 memory = SimpleMemory(max_messages=20)
 
-def responder(memory, text_user, MAX_TOOL_ROUNDS = 8):
+def responder(memory, text_user, MAX_TOOL_ROUNDS = 15):
     for ronda in range(MAX_TOOL_ROUNDS):
         memory.add_user(text=text_user)
         try:
