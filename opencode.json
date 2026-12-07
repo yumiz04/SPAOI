@@ -1,0 +1,8 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "docs/GUIA_DESARROLLO.md",
+    "docs/database/*.md",
+    "docs/api/*.md"
+  ]
+}

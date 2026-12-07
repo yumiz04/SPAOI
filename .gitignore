@@ -1,0 +1,66 @@
+# --- Python / Django ---
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+*.so
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.sqlite3
+db.sqlite3
+backend/media/
+backend/staticfiles/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Docker / orquestación local ---
+*.pid
+compose.override.yaml
+docker-compose.override.yml
+
+# --- Entorno y secretos ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- IDE / editores ---
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Datos, artefactos y reportes ---
+*.log
+backups/
+database/adventureworks/*.bak
+database/adventureworks/*.dump
+database/adventureworks/*.sql.gz
+playwright-report/
+test-results/

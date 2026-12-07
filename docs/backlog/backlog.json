@@ -1,0 +1,540 @@
+{
+  "equipo": {
+    "Amado": "Líder Scrum, infraestructura, datos AdventureWorks, calidad y despliegue (pendiente de definir)",
+    "Iván": "Backend Django/DRF, agente LangChain/LangGraph y lógica difusa",
+    "Estefanía": "Frontend React/Vite, chat, RAG, Bayes y evaluación del agente"
+  },
+  "epicas": [
+    {"id": "E01", "nombre": "Infraestructura y repositorio"},
+    {"id": "E02", "nombre": "AdventureWorks y modelo de datos"},
+    {"id": "E03", "nombre": "Autenticación y permisos"},
+    {"id": "E04", "nombre": "API de consultas operativas"},
+    {"id": "E05", "nombre": "Interfaz web de inventarios"},
+    {"id": "E06", "nombre": "Agente conversacional"},
+    {"id": "E07", "nombre": "RAG y base de conocimiento"},
+    {"id": "E08", "nombre": "Razonamiento: reglas y Bayes"},
+    {"id": "E09", "nombre": "Riesgo difuso y pronóstico"},
+    {"id": "E10", "nombre": "Orquestación LangGraph y búsqueda"},
+    {"id": "E11", "nombre": "Calidad, evaluación y seguridad"},
+    {"id": "E12", "nombre": "Despliegue y entrega final"}
+  ],
+  "historias": [
+    {
+      "id": "H01", "epica": "E01", "fase": 1, "responsable": "Amado", "puntos": 3, "prioridad": "Highest",
+      "titulo": "Repositorio limpio con estructura base y estrategia de ramas",
+      "historia": "Como equipo, quiero un repositorio limpio con la estructura base y una estrategia de ramas para trabajar en paralelo sin conflictos.",
+      "criterios": [
+        "El código anterior queda archivado en el tag legacy-v0 y eliminado de main",
+        "Existen backend/, frontend/, database/, docs/, compose.yaml, .env.example, .gitignore y README",
+        "main y develop protegidas; PR con plantilla y al menos una revisión",
+        "AGENTS.md, opencode.json y docs/GUIA_DESARROLLO.md versionados"
+      ],
+      "subtareas": [
+        {"titulo": "Archivar código previo en tag legacy-v0 y limpiar main", "responsable": "Amado"},
+        {"titulo": "Crear estructura de carpetas, .gitignore, .env.example y README base", "responsable": "Amado"},
+        {"titulo": "Configurar ramas main/develop, protección, plantilla de PR y CODEOWNERS", "responsable": "Amado"},
+        {"titulo": "Versionar AGENTS.md, opencode.json, guía de desarrollo y especificación", "responsable": "Amado"}
+      ]
+    },
+    {
+      "id": "H02", "epica": "E01", "fase": 1, "responsable": "Amado", "puntos": 5, "prioridad": "Highest",
+      "titulo": "Entorno reproducible con Docker Compose",
+      "historia": "Como desarrollador, quiero levantar todo el sistema con Docker Compose para reproducir el mismo entorno en cualquier equipo.",
+      "criterios": [
+        "docker compose up --build levanta db, backend y frontend en limpio",
+        "PostgreSQL con pgvector, volumen persistente y healthcheck; backend espera a db saludable",
+        "Servicios ollama y ollama-model-init en un perfil opcional",
+        "Puertos y comandos documentados en el README"
+      ],
+      "subtareas": [
+        {"titulo": "Servicio db: PostgreSQL 16 + pgvector con volumen y healthcheck", "responsable": "Amado"},
+        {"titulo": "Servicio backend con migraciones controladas y depends_on saludable", "responsable": "Amado"},
+        {"titulo": "Servicio frontend (Vite dev) con proxy /api hacia backend", "responsable": "Amado"},
+        {"titulo": "Perfil opcional ollama + ollama-model-init con volumen de modelos", "responsable": "Amado"},
+        {"titulo": "Documentar puertos, variables y comandos de arranque", "responsable": "Amado"}
+      ]
+    },
+    {
+      "id": "H03", "epica": "E01", "fase": 1, "responsable": "Amado", "puntos": 3, "prioridad": "High",
+      "titulo": "Integración continua en GitHub Actions",
+      "historia": "Como equipo, quiero que cada PR se valide automáticamente para no integrar código roto.",
+      "criterios": [
+        "Workflow backend: ruff + pytest con servicio PostgreSQL",
+        "Workflow frontend: lint, typecheck, vitest y build",
+        "Escaneo de secretos en cada PR",
+        "Los checks son obligatorios para fusionar a develop"
+      ],
+      "subtareas": [
+        {"titulo": "Workflow backend: ruff + pytest con servicio postgres", "responsable": "Amado"},
+        {"titulo": "Workflow frontend: lint, typecheck, vitest y build", "responsable": "Amado"},
+        {"titulo": "Escaneo de secretos (gitleaks) y checks obligatorios", "responsable": "Amado"}
+      ]
+    },
+    {
+      "id": "H04", "epica": "E02", "fase": 1, "responsable": "Amado", "puntos": 5, "prioridad": "Highest",
+      "titulo": "AdventureWorks importada, inspeccionada y documentada",
+      "historia": "Como desarrollador, quiero AdventureWorks para PostgreSQL importada y documentada para construir consultas correctas.",
+      "criterios": [
+        "La base se importa automáticamente al crear el contenedor db",
+        "Diccionario de datos reducido de las tablas usadas en docs/database",
+        "SQL de referencia con resultado esperado para los 11 casos de uso del agente",
+        "Usuario aw_reader con permisos solo de lectura"
+      ],
+      "subtareas": [
+        {"titulo": "Script de importación de AdventureWorks en database/adventureworks", "responsable": "Amado"},
+        {"titulo": "Inspeccionar esquemas, PK/FK y rango de fechas del dump", "responsable": "Amado"},
+        {"titulo": "Redactar diccionario de datos reducido (docs/database)", "responsable": "Amado"},
+        {"titulo": "SQL de referencia y resultados esperados por caso de uso", "responsable": "Amado"},
+        {"titulo": "Crear usuario aw_reader de solo lectura", "responsable": "Amado"}
+      ]
+    },
+    {
+      "id": "H05", "epica": "E02", "fase": 2, "responsable": "Iván", "puntos": 5, "prioridad": "High",
+      "titulo": "Modelos de lectura de AdventureWorks y tablas de extensión",
+      "historia": "Como sistema, quiero modelos de solo lectura de AdventureWorks y tablas propias para lo que AdventureWorks no representa.",
+      "criterios": [
+        "Modelos AW con managed=False sin migraciones sobre esas tablas",
+        "Tablas app_lote, app_alerta, app_configuracion_riesgo, app_pronostico y app_evaluacion_riesgo en el esquema app",
+        "Restricciones CHECK e índices en product_id, location_id, fechas y estados",
+        "Pruebas de restricciones y migraciones"
+      ],
+      "subtareas": [
+        {"titulo": "Modelos unmanaged de AdventureWorks (producto, inventario, ventas, compras)", "responsable": "Iván"},
+        {"titulo": "Modelos de lotes, alertas y configuración de riesgo con CHECK e índices", "responsable": "Iván"},
+        {"titulo": "Modelos de pronóstico y evaluación de riesgo", "responsable": "Iván"},
+        {"titulo": "Conexión de solo lectura (aw_reader) para AdventureWorks", "responsable": "Iván"},
+        {"titulo": "Pruebas de migraciones y restricciones", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H06", "epica": "E03", "fase": 1, "responsable": "Iván", "puntos": 5, "prioridad": "Highest",
+      "titulo": "Backend Django con autenticación por sesión",
+      "historia": "Como usuario, quiero iniciar y cerrar sesión para acceder al sistema de forma segura.",
+      "criterios": [
+        "Proyecto Django + DRF con settings base/dev/test/prod",
+        "Endpoints /api/auth/csrf, /login, /logout y /me con SessionAuthentication y CSRF",
+        "Grupos administrador, encargado y analista creados por comando setup_roles",
+        "Pruebas: anónimo recibe 403, CSRF validado, permisos por rol"
+      ],
+      "subtareas": [
+        {"titulo": "Crear proyecto Django + DRF con settings por entorno", "responsable": "Iván"},
+        {"titulo": "Endpoints csrf, login, logout y me con sesión", "responsable": "Iván"},
+        {"titulo": "Grupos, permisos y comando setup_roles", "responsable": "Iván"},
+        {"titulo": "Pruebas de autenticación, CSRF y permisos", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H07", "epica": "E03", "fase": 1, "responsable": "Estefanía", "puntos": 5, "prioridad": "Highest",
+      "titulo": "Login web y rutas protegidas",
+      "historia": "Como usuario, quiero una pantalla de inicio de sesión y que las páginas estén protegidas.",
+      "criterios": [
+        "Proyecto React + Vite + TypeScript con MUI y React Router",
+        "Cliente HTTP con cookies de sesión y cabecera X-CSRFToken; nada en localStorage",
+        "Rutas protegidas redirigen a /login; logout limpia la sesión",
+        "Layout principal con menú lateral y usuario actual"
+      ],
+      "subtareas": [
+        {"titulo": "Crear proyecto React + Vite + TS con MUI, Router y TanStack Query", "responsable": "Estefanía"},
+        {"titulo": "apiClient con credentials include y X-CSRFToken", "responsable": "Estefanía"},
+        {"titulo": "Pantalla de login, AuthContext, ProtectedRoute y logout", "responsable": "Estefanía"},
+        {"titulo": "Layout principal (menú lateral, encabezado)", "responsable": "Estefanía"},
+        {"titulo": "Pruebas Vitest del flujo de login", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H08", "epica": "E04", "fase": 2, "responsable": "Iván", "puntos": 3, "prioridad": "High",
+      "titulo": "API de productos y categorías",
+      "historia": "Como encargado de inventario, quiero consultar productos y categorías para conocer el catálogo.",
+      "criterios": [
+        "GET /api/products/ con búsqueda, filtro por categoría y paginación",
+        "GET /api/products/{id}/ con detalle, categoría y unidad",
+        "Resultados coinciden con el SQL de referencia",
+        "Contrato documentado en docs/api"
+      ],
+      "subtareas": [
+        {"titulo": "Selectores y servicio de catálogo", "responsable": "Iván"},
+        {"titulo": "Endpoints de lista y detalle con filtros y paginación", "responsable": "Iván"},
+        {"titulo": "Pruebas contra SQL de referencia y documentación del contrato", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H09", "epica": "E04", "fase": 2, "responsable": "Iván", "puntos": 5, "prioridad": "High",
+      "titulo": "API de existencias por ubicación y movimientos",
+      "historia": "Como encargado de inventario, quiero consultar existencias por ubicación y movimientos por periodo.",
+      "criterios": [
+        "GET /api/inventory/ filtrable por producto y ubicación",
+        "GET /api/movements/ filtrable por producto y periodo, con periodo máximo",
+        "Límite de filas y validación de parámetros (400 claro si son inválidos)",
+        "Pruebas de filtros de fecha, ubicaciones y ausencia de datos"
+      ],
+      "subtareas": [
+        {"titulo": "Endpoint de existencias por producto y ubicación", "responsable": "Iván"},
+        {"titulo": "Endpoint de movimientos con periodo máximo", "responsable": "Iván"},
+        {"titulo": "Validación de parámetros y límites de filas", "responsable": "Iván"},
+        {"titulo": "Pruebas de existencias y movimientos", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H10", "epica": "E04", "fase": 2, "responsable": "Iván", "puntos": 5, "prioridad": "High",
+      "titulo": "API de ventas, órdenes de compra y proveedores",
+      "historia": "Como analista, quiero consultar ventas históricas, órdenes de compra y proveedores.",
+      "criterios": [
+        "GET /api/sales/ agregado por periodo y producto",
+        "GET /api/purchase-orders/ con estado y filtro de pendientes",
+        "GET /api/suppliers/ con tiempo promedio de entrega",
+        "Pruebas contra SQL de referencia"
+      ],
+      "subtareas": [
+        {"titulo": "Endpoint de ventas agregadas por periodo y producto", "responsable": "Iván"},
+        {"titulo": "Endpoint de órdenes de compra y estados", "responsable": "Iván"},
+        {"titulo": "Endpoint de proveedores con tiempo promedio de entrega", "responsable": "Iván"},
+        {"titulo": "Pruebas de ventas, compras y proveedores", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H11", "epica": "E04", "fase": 2, "responsable": "Amado", "puntos": 3, "prioridad": "Medium",
+      "titulo": "Registro y consulta de lotes y caducidades",
+      "historia": "Como administrador, quiero registrar lotes con fecha de caducidad para detectar productos próximos a caducar.",
+      "criterios": [
+        "CRUD /api/lots/ (escritura solo administrador)",
+        "Alertas por caducidad próxima con umbral de días configurable",
+        "Comando seed_lots con datos de demostración",
+        "No se infiere caducidad cuando no está registrada"
+      ],
+      "subtareas": [
+        {"titulo": "Endpoints de lotes con permisos por rol", "responsable": "Amado"},
+        {"titulo": "Generación de alertas de caducidad con umbral configurable", "responsable": "Amado"},
+        {"titulo": "Comando seed_lots para la demo", "responsable": "Amado"},
+        {"titulo": "Pruebas de lotes y alertas", "responsable": "Amado"}
+      ]
+    },
+    {
+      "id": "H12", "epica": "E05", "fase": 2, "responsable": "Estefanía", "puntos": 5, "prioridad": "High",
+      "titulo": "Vistas de productos y existencias",
+      "historia": "Como usuario, quiero ver el catálogo de productos y sus existencias por ubicación en la web.",
+      "criterios": [
+        "Tabla paginada de productos con búsqueda y filtros",
+        "Detalle de producto con existencias por ubicación (barras)",
+        "Vista de inventario por ubicación",
+        "Estados de carga, error y vacío con pruebas"
+      ],
+      "subtareas": [
+        {"titulo": "Página Productos: tabla paginada, búsqueda y filtros", "responsable": "Estefanía"},
+        {"titulo": "Detalle de producto con existencias por ubicación", "responsable": "Estefanía"},
+        {"titulo": "Página Inventario por ubicación", "responsable": "Estefanía"},
+        {"titulo": "Pruebas de componentes de catálogo e inventario", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H13", "epica": "E05", "fase": 2, "responsable": "Estefanía", "puntos": 8, "prioridad": "Medium",
+      "titulo": "Vistas de movimientos, ventas, compras, proveedores y lotes",
+      "historia": "Como analista, quiero consultar movimientos, ventas, compras, proveedores y lotes desde la web.",
+      "criterios": [
+        "Movimientos filtrables por producto y periodo",
+        "Ventas con gráfica de tendencia",
+        "Compras con estado y proveedores con indicadores de entrega",
+        "Lotes con caducidad próxima resaltada"
+      ],
+      "subtareas": [
+        {"titulo": "Página Movimientos con filtros de producto y periodo", "responsable": "Estefanía"},
+        {"titulo": "Página Ventas con gráfica de tendencia", "responsable": "Estefanía"},
+        {"titulo": "Páginas Compras y Proveedores", "responsable": "Estefanía"},
+        {"titulo": "Página Lotes con caducidad próxima resaltada", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H14", "epica": "E05", "fase": 3, "responsable": "Estefanía", "puntos": 5, "prioridad": "Medium",
+      "titulo": "Dashboard con indicadores y alertas",
+      "historia": "Como usuario, quiero un panel principal con indicadores, alertas, riesgos y órdenes pendientes.",
+      "criterios": [
+        "GET /api/dashboard/summary con KPIs consolidados",
+        "Tarjetas KPI, alertas de caducidad, productos en riesgo alto y órdenes pendientes",
+        "Cada valor etiquetado como Histórico, Cálculo o Pronóstico"
+      ],
+      "subtareas": [
+        {"titulo": "Endpoint /api/dashboard/summary", "responsable": "Iván"},
+        {"titulo": "Tarjetas KPI y paneles de alertas, riesgos y órdenes", "responsable": "Estefanía"},
+        {"titulo": "Etiquetas Histórico / Cálculo / Pronóstico", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H15", "epica": "E06", "fase": 1, "responsable": "Iván", "puntos": 5, "prioridad": "Highest",
+      "titulo": "Agente conversacional mínimo y endpoint de chat",
+      "historia": "Como usuario, quiero enviar preguntas al asistente y recibir una respuesta del modelo.",
+      "criterios": [
+        "Interfaz de proveedor LLM seleccionable con LLM_PROVIDER (gemini, ollama, openrouter, fake)",
+        "App assistant con LangChain y system prompt con las reglas del agente",
+        "POST /api/agent/chat/ con el contrato de la especificación (§12.1), requiere sesión",
+        "Proveedor fake para pruebas automáticas sin consumir cuota"
+      ],
+      "subtareas": [
+        {"titulo": "Interfaz LLMProvider y adaptadores gemini/ollama/openrouter/fake", "responsable": "Iván"},
+        {"titulo": "App assistant con LangChain y system prompt de reglas", "responsable": "Iván"},
+        {"titulo": "Endpoint POST /api/agent/chat/ con contrato y validación", "responsable": "Iván"},
+        {"titulo": "Pruebas del endpoint con proveedor fake", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H16", "epica": "E06", "fase": 1, "responsable": "Estefanía", "puntos": 5, "prioridad": "Highest",
+      "titulo": "Interfaz de chat del asistente",
+      "historia": "Como usuario, quiero una interfaz de chat con historial para conversar con el asistente.",
+      "criterios": [
+        "Lista de mensajes, caja de texto e indicador de carga",
+        "Respuestas en Markdown con tablas, herramientas usadas y fuentes",
+        "Historial de conversaciones desde /api/agent/conversations/",
+        "Pruebas de renderizado y estados de error"
+      ],
+      "subtareas": [
+        {"titulo": "Vista Asistente: mensajes, composer e indicador de carga", "responsable": "Estefanía"},
+        {"titulo": "Render Markdown, herramientas usadas y fuentes", "responsable": "Estefanía"},
+        {"titulo": "Panel de historial de conversaciones", "responsable": "Estefanía"},
+        {"titulo": "Pruebas Vitest del chat", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H17", "epica": "E06", "fase": 2, "responsable": "Iván", "puntos": 8, "prioridad": "High",
+      "titulo": "Herramientas de consulta operativa del agente",
+      "historia": "Como usuario, quiero que el agente consulte datos reales mediante herramientas autorizadas.",
+      "criterios": [
+        "Herramientas buscar_productos, consultar_existencias, consultar_movimientos, consultar_ventas, consultar_ordenes_compra, consultar_proveedores y consultar_lotes",
+        "Argumentos validados con Pydantic; llaman a services/selectors, nunca a SQL",
+        "Prueba de arquitectura que impide importar ORM o SQL en herramientas",
+        "El agente pide aclaración si falta un dato indispensable e informa ausencia de resultados o fallos"
+      ],
+      "subtareas": [
+        {"titulo": "Herramientas buscar_productos, consultar_existencias y consultar_movimientos", "responsable": "Iván"},
+        {"titulo": "Herramientas de ventas, órdenes de compra, proveedores y lotes", "responsable": "Iván"},
+        {"titulo": "Prueba de arquitectura: herramientas sin ORM/SQL", "responsable": "Iván"},
+        {"titulo": "Manejo de aclaraciones, errores y resultados vacíos", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H18", "epica": "E06", "fase": 2, "responsable": "Iván", "puntos": 3, "prioridad": "Medium",
+      "titulo": "Registro de conversaciones y auditoría del agente",
+      "historia": "Como administrador, quiero que se registren conversaciones y llamadas a herramientas para auditar al agente.",
+      "criterios": [
+        "Modelos app_conversacion, app_mensaje y app_evento_agente",
+        "Se guarda herramienta, argumentos y resultado resumidos y duración, sin secretos",
+        "Consulta desde el admin de Django"
+      ],
+      "subtareas": [
+        {"titulo": "Modelos de conversación, mensaje y evento de agente", "responsable": "Iván"},
+        {"titulo": "Registro de llamadas a herramientas con duración", "responsable": "Iván"},
+        {"titulo": "Admin de Django y pruebas de auditoría", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H19", "epica": "E07", "fase": 2, "responsable": "Estefanía", "puntos": 8, "prioridad": "High",
+      "titulo": "Carga e indexación de documentos (RAG)",
+      "historia": "Como administrador, quiero cargar documentos de políticas para que el agente pueda consultarlos.",
+      "criterios": [
+        "pgvector habilitado; modelos app_documento y app_fragmento_documento",
+        "POST /api/documents/ valida formato y tamaño, guarda versión y fecha",
+        "Extracción, fragmentación y embeddings con EMBEDDING_PROVIDER configurable",
+        "Pantalla de administración para cargar y reindexar documentos"
+      ],
+      "subtareas": [
+        {"titulo": "Habilitar pgvector y modelos de documento y fragmento", "responsable": "Estefanía"},
+        {"titulo": "Endpoint de carga con validación de formato y tamaño", "responsable": "Estefanía"},
+        {"titulo": "Extracción, chunking y generación de embeddings", "responsable": "Estefanía"},
+        {"titulo": "Pantalla de administración de documentos", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H20", "epica": "E07", "fase": 2, "responsable": "Estefanía", "puntos": 5, "prioridad": "High",
+      "titulo": "Respuestas documentales con fuentes (RAG en el agente)",
+      "historia": "Como usuario, quiero que el agente responda preguntas sobre políticas citando el documento de origen.",
+      "criterios": [
+        "Herramienta buscar_politicas_inventario sobre el retriever pgvector",
+        "Respuestas con nombre del documento o referencia del fragmento",
+        "Instrucciones dentro de documentos no alteran las reglas del agente",
+        "Documentos base redactados: políticas, caducidad y definiciones de indicadores"
+      ],
+      "subtareas": [
+        {"titulo": "Retriever pgvector y herramienta buscar_politicas_inventario", "responsable": "Estefanía"},
+        {"titulo": "Redactar documentos base de políticas e indicadores", "responsable": "Estefanía"},
+        {"titulo": "Defensa contra instrucciones inyectadas en documentos", "responsable": "Estefanía"},
+        {"titulo": "Pruebas de recuperación (top-k) y citación", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H21", "epica": "E08", "fase": 2, "responsable": "Amado", "puntos": 3, "prioridad": "Medium",
+      "titulo": "Motor de reglas de negocio",
+      "historia": "Como encargado de inventario, quiero que el sistema aplique reglas de negocio para detectar situaciones anómalas.",
+      "criterios": [
+        "Reglas documentadas: lote vencido, existencia bajo mínimo, orden de compra atrasada",
+        "Motor de reglas reutilizable por servicios y herramientas",
+        "Pruebas por regla"
+      ],
+      "subtareas": [
+        {"titulo": "Definir y documentar reglas de negocio", "responsable": "Amado"},
+        {"titulo": "Implementar motor de reglas y servicio de evaluación", "responsable": "Amado"},
+        {"titulo": "Pruebas unitarias por regla", "responsable": "Amado"}
+      ]
+    },
+    {
+      "id": "H22", "epica": "E08", "fase": 2, "responsable": "Estefanía", "puntos": 5, "prioridad": "Medium",
+      "titulo": "Clasificador bayesiano de intención",
+      "historia": "Como sistema, quiero clasificar la intención de la consulta con Bayes para apoyar el enrutamiento del agente.",
+      "criterios": [
+        "Dataset etiquetado de intenciones (existencias, ventas, compras, riesgo, documental)",
+        "Naive Bayes comparado contra una regla base con exactitud y matriz de confusión",
+        "Supuestos y probabilidades documentados",
+        "El resultado se usa como pista de enrutamiento, nunca sustituye consultas exactas"
+      ],
+      "subtareas": [
+        {"titulo": "Dataset etiquetado de intenciones", "responsable": "Estefanía"},
+        {"titulo": "Entrenar Naive Bayes y regla base comparativa", "responsable": "Estefanía"},
+        {"titulo": "Métricas y documento de supuestos", "responsable": "Estefanía"},
+        {"titulo": "Integrar clasificador como pista del agente", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H23", "epica": "E09", "fase": 3, "responsable": "Iván", "puntos": 8, "prioridad": "Highest",
+      "titulo": "Evaluación de riesgo de desabasto con lógica difusa",
+      "historia": "Como encargado de inventario, quiero conocer el riesgo de desabasto por producto y ubicación con una explicación.",
+      "criterios": [
+        "Entradas: cobertura, tiempo de entrega y coeficiente de variación (casos indefinidos tratados)",
+        "Funciones de pertenencia, reglas de la §8.4, inferencia y defuzzificación con scikit-fuzzy",
+        "Salida: score 0-100, nivel, variables, reglas activadas, datos faltantes y fecha",
+        "Escenarios de monotonía, sensibilidad y consistencia en verde",
+        "Endpoints /api/risks/ y /api/risks/evaluate/ y herramienta evaluar_riesgo_desabasto"
+      ],
+      "subtareas": [
+        {"titulo": "Cálculo de cobertura, tiempo de entrega y CV", "responsable": "Iván"},
+        {"titulo": "Funciones de pertenencia, reglas y defuzzificación", "responsable": "Iván"},
+        {"titulo": "Salida explicable y persistencia en app_evaluacion_riesgo", "responsable": "Iván"},
+        {"titulo": "Escenarios de prueba: monotonía, sensibilidad y consistencia", "responsable": "Iván"},
+        {"titulo": "Endpoints de riesgo y herramienta evaluar_riesgo_desabasto", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H24", "epica": "E09", "fase": 3, "responsable": "Amado", "puntos": 5, "prioridad": "Medium",
+      "titulo": "Pronóstico de demanda por promedio móvil",
+      "historia": "Como analista, quiero una estimación sencilla de la demanda futura como apoyo exploratorio.",
+      "criterios": [
+        "Promedio móvil y pronóstico ingenuo por producto",
+        "Se guarda método, ventana, horizonte y fecha de generación",
+        "Evaluación MAE, RMSE y WAPE con conjunto temporal reservado",
+        "GET /api/forecasts/ y herramienta consultar_pronostico"
+      ],
+      "subtareas": [
+        {"titulo": "Servicio de promedio móvil y pronóstico ingenuo", "responsable": "Amado"},
+        {"titulo": "Evaluación MAE/RMSE/WAPE con holdout temporal", "responsable": "Amado"},
+        {"titulo": "Endpoint de pronósticos", "responsable": "Amado"},
+        {"titulo": "Herramienta consultar_pronostico en el agente", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H25", "epica": "E09", "fase": 3, "responsable": "Estefanía", "puntos": 5, "prioridad": "High",
+      "titulo": "Vistas de riesgo, pronóstico y parámetros",
+      "historia": "Como usuario, quiero ver los productos en riesgo con su explicación y los pronósticos de demanda.",
+      "criterios": [
+        "Tabla de riesgos con etiqueta de nivel y filtros",
+        "Panel de explicación con variables y reglas activadas",
+        "Gráfica de pronóstico marcada como estimación",
+        "Pantalla de administración de parámetros de riesgo"
+      ],
+      "subtareas": [
+        {"titulo": "Página Riesgos con etiquetas de nivel y filtros", "responsable": "Estefanía"},
+        {"titulo": "Panel de explicación del riesgo", "responsable": "Estefanía"},
+        {"titulo": "Vista de pronóstico de demanda", "responsable": "Estefanía"},
+        {"titulo": "Administración de parámetros de riesgo", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H26", "epica": "E10", "fase": 4, "responsable": "Iván", "puntos": 8, "prioridad": "High",
+      "titulo": "Agente orquestado con LangGraph",
+      "historia": "Como equipo, quiero el flujo del agente modelado como grafo de estados con límites y manejo de errores.",
+      "criterios": [
+        "Nodos definidos (interpretar, planificar, ejecutar herramienta, validar, responder) con transiciones y condiciones de salida",
+        "Límites de iteraciones, tokens y tiempo; reintentos controlados",
+        "Decisión agente único vs nodos especializados confirmada con el profesor",
+        "Diagrama del grafo en docs/architecture"
+      ],
+      "subtareas": [
+        {"titulo": "Confirmar con el profesor agente único vs nodos especializados", "responsable": "Amado"},
+        {"titulo": "Modelar espacio de estados y nodos del grafo", "responsable": "Iván"},
+        {"titulo": "Límites de iteraciones, tokens, timeouts y reintentos", "responsable": "Iván"},
+        {"titulo": "Migrar herramientas al grafo y pruebas con proveedor fake", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H27", "epica": "E10", "fase": 4, "responsable": "Estefanía", "puntos": 5, "prioridad": "Medium",
+      "titulo": "Comparación DFS vs BFS en un problema de planificación",
+      "historia": "Como equipo, quiero comparar DFS y BFS sobre un problema de planificación del dominio para cumplir el entregable 4.",
+      "criterios": [
+        "Problema definido (p. ej. plan de redistribución entre ubicaciones)",
+        "BFS y DFS implementados con métricas: nodos expandidos, tiempo y calidad de solución",
+        "Documento comparativo en docs/ai-evaluation"
+      ],
+      "subtareas": [
+        {"titulo": "Definir el problema de planificación y su espacio de estados", "responsable": "Estefanía"},
+        {"titulo": "Implementar BFS y DFS con métricas", "responsable": "Estefanía"},
+        {"titulo": "Documento comparativo DFS/BFS", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H28", "epica": "E11", "fase": 3, "responsable": "Estefanía", "puntos": 5, "prioridad": "High",
+      "titulo": "Evaluación del agente con dataset versionado",
+      "historia": "Como equipo, quiero medir la calidad del agente con un conjunto de 30 a 50 preguntas de prueba.",
+      "criterios": [
+        "Dataset versionado con pregunta, herramienta y argumentos esperados, resultado de referencia y criterio",
+        "Runner que calcula selección de herramienta, argumentos válidos, fundamentación y abstención",
+        "Reporte comparativo modelo remoto vs local"
+      ],
+      "subtareas": [
+        {"titulo": "Dataset de 30-50 preguntas por categoría", "responsable": "Estefanía"},
+        {"titulo": "Runner de evaluación con métricas §13.2", "responsable": "Estefanía"},
+        {"titulo": "Reporte comparativo remoto vs local", "responsable": "Estefanía"}
+      ]
+    },
+    {
+      "id": "H29", "epica": "E11", "fase": 4, "responsable": "Amado", "puntos": 5, "prioridad": "High",
+      "titulo": "Pruebas E2E, seguridad y observabilidad",
+      "historia": "Como equipo, quiero pruebas de extremo a extremo y de seguridad para demostrar que los flujos críticos funcionan.",
+      "criterios": [
+        "Flujo Playwright de 10 pasos de la §14.4 en verde",
+        "Pruebas de seguridad de la §14.5 (anónimo, permisos, CSRF, inyección, secretos)",
+        "Logs estructurados y medición p95 de API y consultas"
+      ],
+      "subtareas": [
+        {"titulo": "Configurar Playwright y flujo E2E completo", "responsable": "Amado"},
+        {"titulo": "Pruebas de seguridad de la §14.5", "responsable": "Amado"},
+        {"titulo": "Logs estructurados y métricas de rendimiento p95", "responsable": "Iván"}
+      ]
+    },
+    {
+      "id": "H30", "epica": "E12", "fase": 4, "responsable": "Amado", "puntos": 5, "prioridad": "High",
+      "titulo": "Despliegue del sistema (entorno pendiente de definir)",
+      "historia": "Como equipo, quiero el sistema desplegado en el entorno acordado para la demostración final.",
+      "criterios": [
+        "PENDIENTE: Amado define proveedor/entorno y lo documenta en un ADR",
+        "Imágenes de producción: gunicorn, build estático del frontend y proxy inverso bajo un mismo dominio",
+        "DEBUG desactivado, HTTPS, cookies Secure y secretos del entorno",
+        "Smoke tests después del despliegue"
+      ],
+      "subtareas": [
+        {"titulo": "[PENDIENTE] Definir entorno de despliegue y registrar ADR", "responsable": "Amado"},
+        {"titulo": "Dockerfiles de producción y proxy inverso", "responsable": "Amado"},
+        {"titulo": "Configuración de producción y gestión de secretos", "responsable": "Amado"},
+        {"titulo": "Ejecutar despliegue y smoke tests", "responsable": "Amado"}
+      ]
+    },
+    {
+      "id": "H31", "epica": "E12", "fase": 4, "responsable": "Amado", "puntos": 3, "prioridad": "Medium",
+      "titulo": "Documentación final y demostración",
+      "historia": "Como equipo, quiero la documentación y la demo final listas para presentar el proyecto.",
+      "criterios": [
+        "Arquitectura final, API y base de datos documentadas",
+        "Manual de usuario",
+        "Guion de demo de la §20 ensayado y presentación final"
+      ],
+      "subtareas": [
+        {"titulo": "Documentación técnica y de arquitectura final", "responsable": "Amado"},
+        {"titulo": "Manual de usuario", "responsable": "Estefanía"},
+        {"titulo": "Guion de demo y presentación final", "responsable": "Amado"}
+      ]
+    }
+  ]
+}
