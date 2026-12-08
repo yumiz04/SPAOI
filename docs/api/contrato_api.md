@@ -759,7 +759,7 @@ Respuesta `200`:
   no existe o pertenece a otro usuario, y `503 agent_unavailable` si el proveedor no está
   configurado o falla. El detalle interno del fallo nunca se expone.
 
-Se documentarán aquí al implementarse: riesgo, pronóstico y documentos (H19–H28).
+Se documentarán aquí al implementarse: riesgo y pronóstico (H20–H28).
 
 ### `GET /api/agent/conversations/`
 
@@ -819,3 +819,70 @@ Los resultados completos de las herramientas no se guardan, así que el detalle 
 
 Si la conversación no existe o no pertenece al usuario: `404 not_found`.
 
+### Documentos RAG (H19)
+
+Exigen sesión y el rol `administrador` (`403 permission_denied` en otro caso); las escrituras
+exigen además token CSRF. Una carga es una **versión** de un documento identificado por su
+nombre; la versión **vigente** es la de número más alto que está indexada.
+
+Elemento de documento:
+
+```json
+{
+  "id": 2,
+  "name": "politica_caducidad",
+  "file_name": "politica_caducidad.md",
+  "file_type": "md",
+  "version": 2,
+  "status": "indexado",
+  "is_current": true,
+  "size_bytes": 2048,
+  "sha256": "9f2c…",
+  "embedding_provider": "local",
+  "chunk_count": 4,
+  "error": "",
+  "uploaded_by": "admin",
+  "uploaded_at": "2026-12-08T10:00:00Z",
+  "indexed_at": "2026-12-08T10:00:02Z"
+}
+```
+
+`status` es `indexado`, `error` (el proveedor de embeddings falló; `error` explica el motivo y
+`chunk_count` es 0) o `procesando` (transitorio). `uploaded_by` es `null` si el usuario se
+eliminó.
+
+#### `GET /api/documents/`
+
+Lista paginada de versiones, de la más reciente a la más antigua. Parámetros: `status`
+(`procesando`, `indexado`, `error`), `is_current` (`true` para sólo las vigentes), `q` (texto
+del nombre), `page`, `page_size`. Nunca incluye el texto ni los vectores.
+
+#### `POST /api/documents/`
+
+`multipart/form-data` con:
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `file` | archivo | Sí | `.txt`, `.md` (UTF-8 o Windows-1252) o `.pdf` con texto, hasta `DOCUMENT_MAX_UPLOAD_MB` (5 MB por defecto). |
+| `name` | string, máx. 150 | No | Nombre del documento; por defecto, el nombre del archivo sin extensión. Si ya existe, se crea la versión siguiente. |
+
+Respuesta `201`: el documento con `chunks_preview` (hasta 3 fragmentos: `order`, `page` —sólo
+en PDF— y `content`, recortado a 300 caracteres). El texto se divide en fragmentos de hasta
+1000 caracteres que respetan párrafos, con 150 de solapamiento, y en un PDF no cruzan páginas.
+Si el proveedor de embeddings falla, la versión se guarda igualmente con `status: "error"` y la
+vigente anterior no cambia.
+
+Errores `400 validation_error` con el detalle en `details.file`: formato no admitido, archivo
+vacío, mayor que el límite, sin texto extraíble (por ejemplo un PDF escaneado), PDF inválido o
+protegido, o texto que no está en UTF-8/Windows-1252. `415` si el cuerpo no es multipart.
+
+#### `GET /api/documents/{id}/`
+
+El documento con `chunks_preview`. `404 not_found` si no existe.
+
+#### `POST /api/documents/{id}/reindex/`
+
+Vuelve a fragmentar e indexar el texto guardado con el `EMBEDDING_PROVIDER` actual (por
+ejemplo, tras cambiar de proveedor o si la carga falló) y devuelve el documento actualizado. Es
+atómico: si el proveedor falla responde `503 indexing_unavailable` y el documento conserva sus
+fragmentos y estado anteriores. Reindexar una versión antigua no la vuelve vigente.

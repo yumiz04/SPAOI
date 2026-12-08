@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.alerts",
     "apps.risk",
     "apps.forecasting",
+    "apps.documents",
 ]
 
 MIDDLEWARE = [
@@ -179,6 +180,17 @@ OLLAMA_MODEL = env("OLLAMA_MODEL", "qwen3:8b")
 EXPIRY_ALERT_DAYS = int(env("EXPIRY_ALERT_DAYS", "30"))
 if EXPIRY_ALERT_DAYS < 0:
     raise ImproperlyConfigured("EXPIRY_ALERT_DAYS no puede ser negativo.")
+
+# --- Documentos RAG (H19) -----------------------------------------------
+# EMBEDDING_PROVIDER: `local` (vectores deterministas por hashing de términos,
+# sin red ni claves; es el de las pruebas), `ollama` o `gemini`. Todos generan
+# vectores de EMBEDDING_DIMENSIONS, que es la dimensión fija de la columna.
+EMBEDDING_PROVIDER = env("EMBEDDING_PROVIDER", "local").strip().lower()
+OLLAMA_EMBEDDING_MODEL = env("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text")
+GEMINI_EMBEDDING_MODEL = env("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+DOCUMENT_MAX_UPLOAD_MB = int(env("DOCUMENT_MAX_UPLOAD_MB", "5"))
+if DOCUMENT_MAX_UPLOAD_MB <= 0:
+    raise ImproperlyConfigured("DOCUMENT_MAX_UPLOAD_MB debe ser mayor que cero.")
 
 # --- Django REST Framework ----------------------------------------------
 REST_FRAMEWORK = {

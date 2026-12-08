@@ -3,9 +3,11 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute'
 import { PublicOnlyRoute } from '../features/auth/PublicOnlyRoute'
 import { RequireRole } from '../features/auth/RequireRole'
 import { AppLayout } from '../features/layout/AppLayout'
+import { AdminPage } from '../pages/AdminPage'
 import { AssistantPage } from '../pages/AssistantPage'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { DashboardPage } from '../pages/DashboardPage'
+import { DocumentsAdminPage } from '../pages/DocumentsAdminPage'
 import { InventoryPage } from '../pages/InventoryPage'
 import { LoginPage } from '../pages/LoginPage'
 import { MovementsPage } from '../pages/MovementsPage'
@@ -48,15 +50,8 @@ export function App() {
           <Route path="/assistant" element={<AssistantPage />} />
 
           <Route element={<RequireRole roles={['administrador']} />}>
-            <Route
-              path="/admin"
-              element={
-                <ComingSoonPage
-                  title="Administración"
-                  description="La administración de usuarios, parámetros y documentos se habilitará en una historia posterior."
-                />
-              }
-            />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/documents" element={<DocumentsAdminPage />} />
           </Route>
         </Route>
       </Route>

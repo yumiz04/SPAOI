@@ -128,6 +128,10 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   se registra (H18): `GET /api/agent/conversations/` y `/{id}/` devuelven el historial del
   usuario y el admin de Django (`/admin/assistant/`) muestra la auditoría de llamadas a
   herramientas.
+- Documentos RAG (H19): el rol `administrador` carga `.txt`, `.md` o `.pdf` en
+  `/admin/documents` (API `/api/documents/`); se extrae el texto, se fragmenta y se indexa en
+  pgvector con `EMBEDDING_PROVIDER` (`local` por defecto, `ollama` o `gemini`). Tras cambiar de
+  proveedor, reindexa los documentos desde la misma pantalla.
 
 ### Frontend
 

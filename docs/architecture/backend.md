@@ -359,3 +359,27 @@ Registro de conversaciones y auditoría del agente en `apps/assistant`:
 
 Pruebas en `apps/assistant/tests/test_audit.py`. El agente aún no recibe los turnos
 anteriores como contexto. **No incluye** RAG (H19–H20) ni LangGraph con memoria (H26).
+
+## Alcance de H19
+
+App `apps/documents` para cargar e indexar documentos de políticas (§10):
+
+- `models.py`: `Documento` (`app.app_documento`, versiones por nombre con una vigente) y
+  `FragmentoDocumento` (`app.app_fragmento_documento`, `VectorField(768)` con índice HNSW de
+  coseno). La migración crea la extensión `vector` si falta.
+- `extraction.py`: texto de `txt`/`md` (UTF-8 o Windows-1252) y de `pdf` con `pypdf`, por
+  página; fragmentos de hasta 1000 caracteres por párrafos, con 150 de solapamiento, sin
+  cruzar páginas en PDF.
+- `embeddings.py`: `EMBEDDING_PROVIDER` elige `local` (feature hashing de términos y
+  bigramas, determinista y sin red; el de las pruebas), `ollama` (`OLLAMA_EMBEDDING_MODEL`) o
+  `gemini` (`GEMINI_EMBEDDING_MODEL`, 768 dimensiones). Se valida la dimensión, se normaliza
+  y los fallos del proveedor se convierten en mensajes sin detalles.
+- `services.py`: `register_document` numera la versión (bloqueando las del mismo nombre),
+  guarda el texto y lo indexa; `reindex_document` recalcula los embeddings antes de tocar la
+  base y reemplaza los fragmentos en una transacción. La indexación es síncrona (§17).
+- `views.py`: `GET/POST /api/documents/`, `GET /api/documents/{id}/` y
+  `POST /api/documents/{id}/reindex/`, sólo para el rol `administrador`. El rol obtiene
+  además `documents.view_*` para consultar en el admin de Django, que es de solo lectura.
+
+Dependencias nuevas: `pgvector` y `pypdf`. **No incluye** la herramienta del agente ni el
+retriever (`buscar_politicas_inventario`, H20) ni los documentos base redactados (H20).
