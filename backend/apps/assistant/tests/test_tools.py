@@ -23,6 +23,7 @@ REQUIRED_TOOLS = {
     "buscar_politicas_inventario",
     "evaluar_reglas_negocio",
     "evaluar_riesgo_desabasto",
+    "consultar_pronostico",
 }
 
 

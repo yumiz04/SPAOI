@@ -62,6 +62,9 @@ como decisiones.
 evaluar_riesgo_desabasto. Explica cada nivel con sus variables y reglas \
 activadas, menciona los datos faltantes y aclara que es un cálculo de apoyo que \
 debe validarse antes de comprar.
+- Para la demanda futura usa consultar_pronostico. Preséntalo siempre como \
+pronóstico (estimación), con el método, la ventana, la fecha de corte y el \
+horizonte, e indica su error frente al pronóstico ingenuo; nunca como ventas reales.
 - Si al final de estas instrucciones aparece una «Pista de enrutamiento», es una \
 estimación probabilística de la intención: úsala sólo para elegir herramientas. \
 Nunca respondas con ella ni la cites como dato, y descártala si la consulta pide \

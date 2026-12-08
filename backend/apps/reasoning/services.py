@@ -109,7 +109,7 @@ INTENT_TOOLS: dict[str, tuple[str, ...]] = {
         "consultar_movimientos",
         "consultar_lotes",
     ),
-    "ventas": ("buscar_productos", "consultar_ventas"),
+    "ventas": ("buscar_productos", "consultar_ventas", "consultar_pronostico"),
     "compras": ("consultar_ordenes_compra", "consultar_proveedores"),
     "riesgo": ("evaluar_riesgo_desabasto", "evaluar_reglas_negocio", "consultar_lotes"),
     "documental": ("buscar_politicas_inventario",),

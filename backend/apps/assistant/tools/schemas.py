@@ -198,6 +198,32 @@ class EvaluarReglasArgs(ToolArgs):
     limite: int = Limit
 
 
+class ConsultarPronosticoArgs(ToolArgs):
+    producto_id: int | None = Field(
+        default=None,
+        ge=1,
+        description="Producto a pronosticar; sin él, todos los que tienen ventas.",
+    )
+    metodo: Literal["promedio_movil", "ingenuo"] = Field(
+        default="promedio_movil",
+        description="promedio_movil (por defecto) o ingenuo (el último mes).",
+    )
+    ventana_meses: int = Field(
+        default=3, ge=1, le=24, description="Meses del promedio móvil (1–24, 3 por defecto)."
+    )
+    horizonte_dias: int = Field(
+        default=30, ge=1, le=180, description="Días hacia adelante (1–180, 30 por defecto)."
+    )
+    fecha_corte: date | None = Field(
+        default=None,
+        description=(
+            "Último día de historial a usar (AAAA-MM-DD); por defecto, el último día con "
+            "ventas (2014-06-30). Solo se usan meses completos."
+        ),
+    )
+    limite: int = Limit
+
+
 class EvaluarRiesgoArgs(ToolArgs):
     producto_id: int | None = Field(default=None, ge=1, description="Limita a un producto.")
     ubicacion_id: int | None = Field(default=None, ge=1, description="Limita a una ubicación.")

@@ -500,3 +500,27 @@ Pruebas en `apps/risk/tests/` (`test_fuzzy.py`, `test_risk_services.py`,
 **No incluye** la evaluación programada, la generación de alertas a partir del riesgo, la
 edición de umbrales desde la API ni la interfaz de riesgo en el frontend (el dashboard de H14
 ya muestra el riesgo alto cuando hay evaluaciones).
+
+## Alcance de H24
+
+Pronóstico de demanda en `apps/forecasting` (método y evaluación en
+`docs/ai-evaluation/pronostico_demanda.md`):
+
+- `methods.py`: promedio móvil e ingenuo como demanda diaria sobre meses calendario, y
+  métricas MAE, RMSE y WAPE con meses reservados de origen fijo. Sin acceso a datos.
+- `services.py`: `generate_forecasts` arma la serie mensual de cada producto con los
+  selectores nuevos `monthly_units_sold` y `months_with_orders` (sales), distingue meses sin
+  registro de meses con demanda 0, omite productos descontinuados o con historial
+  insuficiente, evalúa contra el ingenuo y, con `persist`, guarda en `app_pronostico`.
+  `compare_methods` compara métodos sobre los mismos productos.
+- Modelo: `location_id` admite nulo y se añaden `fecha_corte` y `detalle` (migración
+  `0002_pronostico_producto_detalle`).
+- API `GET /api/forecasts/` (cualquier rol), herramienta del agente `consultar_pronostico`
+  (sin guardar) y comandos `generate_forecasts` y `evaluate_forecasts`.
+- La intención `ventas` del clasificador (H22) sugiere también `consultar_pronostico`.
+
+Pruebas en `apps/forecasting/tests/` (`test_methods.py`, `test_forecast_services.py`,
+`test_forecast_api.py`).
+
+**No incluye** un endpoint para generar pronósticos, la generación programada, métodos
+estacionales o pronósticos por ubicación, ni la gráfica del frontend (H25).

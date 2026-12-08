@@ -16,7 +16,14 @@ class Pronostico(models.Model):
         INGENUO = "ingenuo", "Ingenuo (último periodo)"
 
     product_id = models.PositiveIntegerField(help_text="productid de AdventureWorks")
-    location_id = models.PositiveIntegerField(help_text="locationid de AdventureWorks")
+    location_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text=(
+            "locationid de AdventureWorks; nulo cuando el pronóstico es del producto en "
+            "todas las ubicaciones (las ventas no registran ubicación)."
+        ),
+    )
     fecha_generacion = models.DateTimeField(default=timezone.now)
     horizonte = models.PositiveSmallIntegerField(help_text="Días hacia adelante.")
     demanda_estimada = models.DecimalField(max_digits=12, decimal_places=2)
@@ -25,6 +32,21 @@ class Pronostico(models.Model):
         null=True,
         blank=True,
         help_text="Número de periodos usados; nulo cuando el método no la requiere.",
+    )
+    fecha_corte = models.DateField(
+        null=True,
+        blank=True,
+        help_text=(
+            "Último día de datos históricos usados (los datos de AdventureWorks son de 2011–2014)."
+        ),
+    )
+    detalle = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=(
+            "Periodo, meses usados, demanda diaria, historial, evaluación con meses reservados "
+            "y notas del cálculo."
+        ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

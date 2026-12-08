@@ -17,6 +17,8 @@ from typing import Any
 from apps.catalog.selectors import get_product, list_products, products_by_ids
 from apps.catalog.serializers import ProductListSerializer
 from apps.documents.selectors import search_policy_fragments
+from apps.forecasting.serializers import ForecastResultSerializer
+from apps.forecasting.services import generate_forecasts
 from apps.inventory.selectors import list_inventory, list_movements, locations_by_ids
 from apps.inventory.serializers import InventorySerializer, MovementSerializer
 from apps.lots.selectors import list_lotes
@@ -39,6 +41,7 @@ from .schemas import (
     ConsultarLotesArgs,
     ConsultarMovimientosArgs,
     ConsultarOrdenesCompraArgs,
+    ConsultarPronosticoArgs,
     ConsultarProveedoresArgs,
     ConsultarVentasArgs,
     EvaluarReglasArgs,
@@ -284,3 +287,43 @@ def evaluar_riesgo_desabasto(args: EvaluarRiesgoArgs) -> Outcome:
         "no_evaluadas": len(report.no_evaluadas),
     }
     return rows, len(evaluations), notas, extra
+
+
+def consultar_pronostico(args: ConsultarPronosticoArgs) -> Outcome:
+    report = generate_forecasts(
+        product_id=args.producto_id,
+        method=args.metodo,
+        window=args.ventana_meses,
+        horizon_days=args.horizonte_dias,
+        cutoff=args.fecha_corte,
+        persist=False,
+    )
+    serializer = ForecastResultSerializer
+    rows = list(serializer(report.pronosticos[: args.limite], many=True).data)
+    if args.producto_id is not None:
+        rows += list(serializer(report.omitidos, many=True).data)
+    ventana = "" if report.ventana is None else f" de {report.ventana} meses"
+    notas = [
+        "Pronóstico (estimación exploratoria, no dato histórico): no lo presentes como "
+        "ventas reales ni como una decisión de compra.",
+        f"Método {report.metodo}{ventana} con meses completos hasta el "
+        f"{report.fecha_corte.isoformat()}; estimated_demand cubre los próximos "
+        f"{report.horizonte_dias} días. Es por producto: las ventas no tienen ubicación.",
+        "Menciona la evaluación (MAE, RMSE y WAPE en los meses reservados frente al "
+        "pronóstico ingenuo) y las notas para indicar la confiabilidad.",
+    ]
+    if report.omitidos and args.producto_id is None:
+        notas.append(
+            f"{len(report.omitidos)} productos no se pronosticaron (descontinuados o con "
+            "historial insuficiente)."
+        )
+    if not report.pronosticos:
+        notas.append(
+            "No se generó ningún pronóstico con estos filtros: dilo explícitamente y explica "
+            "el motivo (reason_not_generated)."
+        )
+    extra = {
+        "fecha_corte": report.fecha_corte.isoformat(),
+        "omitidos": len(report.omitidos),
+    }
+    return rows, len(report.pronosticos), notas, extra

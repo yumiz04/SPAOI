@@ -26,6 +26,7 @@ from .schemas import (
     ConsultarLotesArgs,
     ConsultarMovimientosArgs,
     ConsultarOrdenesCompraArgs,
+    ConsultarPronosticoArgs,
     ConsultarProveedoresArgs,
     ConsultarVentasArgs,
     EvaluarReglasArgs,
@@ -167,6 +168,18 @@ TOOLS: tuple[ToolSpec, ...] = (
             "Motor difuso SPAOI sobre production.productinventory, sales.salesorderdetail "
             "y purchasing.productvendor"
         ),
+    ),
+    ToolSpec(
+        name="consultar_pronostico",
+        description=(
+            "Pronostica la demanda futura de un producto (o de todos los que tienen ventas) "
+            "con promedio móvil mensual o pronóstico ingenuo, a un horizonte en días. "
+            "Devuelve la estimación, los meses usados, el historial mensual y el error en "
+            "meses reservados frente al ingenuo. Es una estimación, no un dato histórico."
+        ),
+        schema=ConsultarPronosticoArgs,
+        handler=operational.consultar_pronostico,
+        fuente="Pronóstico SPAOI sobre sales.salesorderheader y sales.salesorderdetail",
     ),
 )
 

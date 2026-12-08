@@ -95,13 +95,19 @@ Las filas las genera el motor difuso de H23 (`POST /api/risks/evaluate/` o
 | Columna | Tipo | Nulo | Notas |
 |---|---|---|---|
 | `id` | bigint | no | PK |
-| `product_id` / `location_id` | integer | no | Referencias lógicas a AdventureWorks |
+| `product_id` | integer | no | Referencia lógica a AdventureWorks |
+| `location_id` | integer | sí | Desde H24 admite nulo: pronóstico del producto en todas las ubicaciones (las ventas no registran ubicación) |
 | `fecha_generacion` | timestamptz | no | Por defecto, fecha de registro |
 | `horizonte` | smallint | no | Días hacia adelante; > 0 |
-| `demanda_estimada` | numeric(12,2) | no | ≥ 0 |
+| `demanda_estimada` | numeric(12,2) | no | Unidades para el horizonte; ≥ 0 |
 | `metodo` | varchar(20) | no | `promedio_movil`, `ingenuo` |
-| `ventana` | smallint | sí | Periodos usados; nulo si el método no la requiere |
+| `ventana` | smallint | sí | Meses usados; nulo si el método no la requiere |
+| `fecha_corte` | date | sí | Desde H24: último día de historial usado |
+| `detalle` | jsonb | no | Desde H24: periodo, demanda diaria, meses usados, historial, evaluación con meses reservados y notas. `{}` por defecto |
 | `created_at` | timestamptz | no | Auditoría |
+
+Las filas las genera `python manage.py generate_forecasts` (H24, migración
+`forecasting.0002`); ver `docs/ai-evaluation/pronostico_demanda.md`.
 
 ### `app.app_conversacion`
 
