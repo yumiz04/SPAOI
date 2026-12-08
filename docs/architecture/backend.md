@@ -524,3 +524,16 @@ Pruebas en `apps/forecasting/tests/` (`test_methods.py`, `test_forecast_services
 
 **No incluye** un endpoint para generar pronósticos, la generación programada, métodos
 estacionales o pronósticos por ubicación, ni la gráfica del frontend (H25).
+
+## Alcance de H25 (backend)
+
+Administración de los umbrales de riesgo para la pantalla de parámetros:
+
+- `apps/risk/services.py::update_thresholds` activa una nueva `ConfiguracionRiesgo` y deja
+  la anterior inactiva, en una transacción. Las evaluaciones guardadas no se recalculan.
+- `apps/risk/selectors.py`: `active_configuration` y `configuration_history`.
+- `GET /api/risks/config/` (cualquier rol) y `PUT /api/risks/config/` (administrador). El
+  serializer exige 0 < cobertura crítica < cobertura baja < 180 días y 0 < variabilidad
+  alta ≤ 3, para que las funciones de pertenencia queden dentro de sus universos.
+
+Pruebas en `apps/risk/tests/test_risk_config_api.py`.

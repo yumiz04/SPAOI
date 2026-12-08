@@ -1168,6 +1168,42 @@ Cada fila de `results` tiene la misma forma que en `GET /api/risks/`, con `score
 Las filas sin datos suficientes no se guardan. Errores `400 validation_error`: fecha con otro
 formato, `limit` fuera de rango o identificadores no válidos.
 
+#### `GET /api/risks/config/` · `PUT /api/risks/config/` (H25)
+
+Umbrales que parametrizan las funciones de pertenencia del riesgo difuso. Cualquier rol
+autenticado los consulta; solo **administrador** los cambia (`403 permission_denied` para los
+demás) con `PUT` y cabecera `X-CSRFToken`.
+
+Respuesta `200` (igual para `GET` y `PUT`):
+
+```json
+{
+  "source": "configuracion",
+  "thresholds": {"coverage_critical_days": 10.0, "coverage_low_days": 45.0, "high_variability": 1.5},
+  "active": {
+    "id": 3,
+    "coverage_critical_days": "10.00",
+    "coverage_low_days": "45.00",
+    "high_variability": "1.50",
+    "active": true,
+    "created_at": "2026-12-08T10:00:00Z"
+  },
+  "defaults": {"coverage_critical_days": 7.0, "coverage_low_days": 30.0, "high_variability": 1.0},
+  "limits": {"coverage_max_days": 180.0, "variability_max": 3.0},
+  "history": [{"id": 3, "…": "…", "active": true}, {"id": 2, "…": "…", "active": false}]
+}
+```
+
+- `source` es `predeterminado` (con `active: null`) mientras no se haya guardado ninguna
+  configuración. `history` lista las 10 más recientes.
+- `PUT` recibe `coverage_critical_days`, `coverage_low_days` y `high_variability` (decimales
+  con 2 cifras). Activa una configuración nueva y deja la anterior inactiva en el historial.
+  No recalcula las evaluaciones guardadas: se aplica en la próxima evaluación.
+- Errores `400 validation_error`:
+  - `coverage_critical_days` ≤ 0.
+  - `coverage_low_days` ≥ 180 o no mayor que la crítica.
+  - `high_variability` fuera de (0, 3].
+
 ### Pronóstico de demanda (H24)
 
 #### `GET /api/forecasts/`

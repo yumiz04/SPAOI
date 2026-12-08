@@ -5,9 +5,9 @@ import { RequireRole } from '../features/auth/RequireRole'
 import { AppLayout } from '../features/layout/AppLayout'
 import { AdminPage } from '../pages/AdminPage'
 import { AssistantPage } from '../pages/AssistantPage'
-import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { DocumentsAdminPage } from '../pages/DocumentsAdminPage'
+import { ForecastsPage } from '../pages/ForecastsPage'
 import { InventoryPage } from '../pages/InventoryPage'
 import { LoginPage } from '../pages/LoginPage'
 import { MovementsPage } from '../pages/MovementsPage'
@@ -18,6 +18,8 @@ import { LotsPage } from '../pages/LotsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ProductDetailPage } from '../pages/ProductDetailPage'
 import { ProductsPage } from '../pages/ProductsPage'
+import { RiskSettingsPage } from '../pages/RiskSettingsPage'
+import { RisksPage } from '../pages/RisksPage'
 
 export function App() {
   return (
@@ -37,21 +39,15 @@ export function App() {
           <Route path="/sales" element={<SalesPage />} />
           <Route path="/purchases" element={<PurchasesPage />} />
           <Route path="/suppliers" element={<SuppliersPage />} />
-          <Route
-            path="/risks"
-            element={
-              <ComingSoonPage
-                title="Riesgos"
-                description="La clasificación de riesgo se habilitará en una historia posterior."
-              />
-            }
-          />
+          <Route path="/risks" element={<RisksPage />} />
+          <Route path="/forecasts" element={<ForecastsPage />} />
           <Route path="/lots" element={<LotsPage />} />
           <Route path="/assistant" element={<AssistantPage />} />
 
           <Route element={<RequireRole roles={['administrador']} />}>
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/admin/documents" element={<DocumentsAdminPage />} />
+            <Route path="/admin/risk-parameters" element={<RiskSettingsPage />} />
           </Route>
         </Route>
       </Route>

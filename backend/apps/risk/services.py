@@ -298,3 +298,29 @@ def _persist(assessments: list[RiskAssessment], context: dict[str, Any]) -> None
     )
     for assessment, evaluation in zip(assessments, created, strict=True):
         assessment.evaluation_id = evaluation.pk
+
+
+def update_thresholds(
+    *, cobertura_critica: Decimal, cobertura_baja: Decimal, variabilidad_alta: Decimal
+) -> ConfiguracionRiesgo:
+    """Activa una nueva configuración de umbrales y conserva la anterior inactiva.
+
+    No recalcula las evaluaciones guardadas: los umbrales nuevos se aplican en la
+    próxima evaluación.
+    """
+    with transaction.atomic():
+        ConfiguracionRiesgo.objects.select_for_update().filter(activo=True).update(activo=False)
+        config = ConfiguracionRiesgo.objects.create(
+            cobertura_critica=cobertura_critica,
+            cobertura_baja=cobertura_baja,
+            variabilidad_alta=variabilidad_alta,
+            activo=True,
+        )
+    logger.info(
+        "Umbrales de riesgo actualizados (configuración %s): crítica %s, baja %s, CV alto %s.",
+        config.pk,
+        cobertura_critica,
+        cobertura_baja,
+        variabilidad_alta,
+    )
+    return config

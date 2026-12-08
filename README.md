@@ -176,6 +176,13 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```
 
   Detalle en `docs/ai-evaluation/pronostico_demanda.md`.
+- Vistas de riesgo y pronóstico (H25):
+  - `/risks` lista las evaluaciones con su nivel, filtros y un panel que explica variables,
+    pertenencias, reglas activadas y datos faltantes.
+  - `/forecasts` grafica las ventas mensuales junto a la demanda estimada, marcada como
+    pronóstico.
+  - El administrador ajusta los umbrales del riesgo en `/admin/risk-parameters`
+    (`GET`/`PUT /api/risks/config/`).
 
 ### Frontend
 

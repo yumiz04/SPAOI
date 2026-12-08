@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.inventory.serializers import LocationRefSerializer, ProductRefSerializer
+from apps.risk.fuzzy import COVERAGE_MAX, CV_MAX
 from apps.risk.models import EvaluacionRiesgo
 
 LEVEL_CHOICES = EvaluacionRiesgo.Nivel.values
@@ -171,3 +174,61 @@ class RiskEvaluateResponseSerializer(serializers.Serializer):
     def get_not_evaluated_results(self, report):
         limit = self.context.get("limit", 20)
         return RiskAssessmentSerializer(report.no_evaluadas[:limit], many=True).data
+
+
+class RiskConfigurationSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    coverage_critical_days = serializers.DecimalField(
+        source="cobertura_critica", max_digits=6, decimal_places=2
+    )
+    coverage_low_days = serializers.DecimalField(
+        source="cobertura_baja", max_digits=6, decimal_places=2
+    )
+    high_variability = serializers.DecimalField(
+        source="variabilidad_alta", max_digits=6, decimal_places=2
+    )
+    active = serializers.BooleanField(source="activo")
+    created_at = serializers.DateTimeField()
+
+
+class RiskThresholdsResponseSerializer(serializers.Serializer):
+    """Umbrales vigentes del motor difuso y su historial."""
+
+    source = serializers.ChoiceField(
+        choices=["configuracion", "predeterminado"],
+        help_text="`predeterminado` si no hay ninguna configuración activa.",
+    )
+    thresholds = ThresholdsSerializer()
+    active = RiskConfigurationSerializer(allow_null=True)
+    defaults = ThresholdsSerializer()
+    limits = serializers.DictField(child=serializers.FloatField())
+    history = RiskConfigurationSerializer(many=True)
+
+
+class RiskThresholdsUpdateSerializer(serializers.Serializer):
+    coverage_critical_days = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        help_text="Días de cobertura por debajo de los cuales es crítica (> 0).",
+    )
+    coverage_low_days = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        max_value=Decimal(str(COVERAGE_MAX)) - Decimal("0.01"),
+        help_text=f"Días de cobertura por debajo de los cuales es baja (< {COVERAGE_MAX:.0f}).",
+    )
+    high_variability = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        max_value=Decimal(str(CV_MAX)),
+        help_text=f"Coeficiente de variación a partir del cual es alta (0–{CV_MAX:.0f}).",
+    )
+
+    def validate(self, attrs):
+        if attrs["coverage_critical_days"] >= attrs["coverage_low_days"]:
+            raise serializers.ValidationError(
+                {"coverage_low_days": ["Debe ser mayor que la cobertura crítica."]}
+            )
+        return attrs

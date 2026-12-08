@@ -1,4 +1,5 @@
 import DescriptionIcon from '@mui/icons-material/Description'
+import TuneIcon from '@mui/icons-material/Tune'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
@@ -30,9 +31,23 @@ export function AdminPage() {
             </CardContent>
           </CardActionArea>
         </Card>
+        <Card variant="outlined">
+          <CardActionArea component={RouterLink} to="/admin/risk-parameters">
+            <CardContent>
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                <TuneIcon color="primary" />
+                <Box>
+                  <Typography variant="h6">Parámetros de riesgo</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Ajusta los umbrales de cobertura y variabilidad del riesgo de desabasto.
+                  </Typography>
+                </Box>
+              </Stack>
+            </CardContent>
+          </CardActionArea>
+        </Card>
         <Alert severity="info">
-          La administración de usuarios y de parámetros de riesgo se habilitará en una historia
-          posterior.
+          La administración de usuarios se habilitará en una historia posterior.
         </Alert>
       </Stack>
     </Box>
