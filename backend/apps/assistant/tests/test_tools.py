@@ -20,10 +20,11 @@ REQUIRED_TOOLS = {
     "consultar_ordenes_compra",
     "consultar_proveedores",
     "consultar_lotes",
+    "buscar_politicas_inventario",
 }
 
 
-def test_registry_exposes_the_seven_operational_tools():
+def test_registry_exposes_the_read_only_tools():
     assert {spec.name for spec in TOOLS} == REQUIRED_TOOLS
 
 

@@ -132,6 +132,13 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   `/admin/documents` (API `/api/documents/`); se extrae el texto, se fragmenta y se indexa en
   pgvector con `EMBEDDING_PROVIDER` (`local` por defecto, `ollama` o `gemini`). Tras cambiar de
   proveedor, reindexa los documentos desde la misma pantalla.
+- Respuestas documentales (H20): el agente consulta las políticas con
+  `buscar_politicas_inventario` y cita documento, versión y fragmento. Carga los documentos
+  base (políticas, caducidad e indicadores) con:
+
+  ```bash
+  docker compose exec backend python manage.py load_base_documents
+  ```
 
 ### Frontend
 

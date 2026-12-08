@@ -189,6 +189,11 @@ EMBEDDING_PROVIDER = env("EMBEDDING_PROVIDER", "local").strip().lower()
 OLLAMA_EMBEDDING_MODEL = env("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text")
 GEMINI_EMBEDDING_MODEL = env("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
 DOCUMENT_MAX_UPLOAD_MB = int(env("DOCUMENT_MAX_UPLOAD_MB", "5"))
+# Similitud de coseno mínima (0–1) para que el retriever entregue un fragmento
+# al agente (H20). Depende del proveedor: calíbrala al cambiar EMBEDDING_PROVIDER.
+RAG_MIN_SIMILARITY = float(env("RAG_MIN_SIMILARITY", "0.12"))
+if not 0 <= RAG_MIN_SIMILARITY < 1:
+    raise ImproperlyConfigured("RAG_MIN_SIMILARITY debe estar entre 0 y 1.")
 if DOCUMENT_MAX_UPLOAD_MB <= 0:
     raise ImproperlyConfigured("DOCUMENT_MAX_UPLOAD_MB debe ser mayor que cero.")
 

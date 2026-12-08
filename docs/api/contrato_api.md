@@ -715,8 +715,8 @@ Respuesta `200`:
 - **Herramientas (H17).** El agente consulta datos sólo con herramientas de lectura que
   llaman a los selectores de dominio (nunca SQL): `buscar_productos`, `consultar_existencias`,
   `consultar_movimientos`, `consultar_ventas`, `consultar_ordenes_compra`,
-  `consultar_proveedores` y `consultar_lotes`. Sus argumentos se validan con Pydantic
-  (identificadores ≥ 1, `limite` 1–50 con 20 por defecto, periodos de como máximo 366 días,
+  `consultar_proveedores`, `consultar_lotes` y, desde H20, `buscar_politicas_inventario`.
+  Sus argumentos se validan con Pydantic (identificadores ≥ 1, `limite` 1–50 con 20 por defecto, periodos de como máximo 366 días,
   sin argumentos desconocidos).
 - `data.items` contiene una entrada por llamada, en orden:
 
@@ -744,6 +744,14 @@ Respuesta `200`:
   `data` es `null` y `error` empieza por «Faltan datos indispensables…»: el agente debe pedir
   aclaración. Si la consulta falla, `error` es un mensaje genérico, sin trazas. Una consulta
   sin resultados es `ok: true` con `total: 0`.
+- **Documentos (H20).** `buscar_politicas_inventario` (`consulta` de 3–500 caracteres,
+  `limite` 1–10, 4 por defecto) busca por similitud de coseno en los fragmentos de las
+  versiones vigentes indexadas con el `EMBEDDING_PROVIDER` actual y descarta los que no llegan a
+  `RAG_MIN_SIMILARITY`. Cada resultado trae `referencia` («politica_caducidad v1 · fragmento 2
+  · p. 3»), `documento`, `version`, `fragmento`, `pagina`, `similitud`, `posible_instruccion` y
+  `contenido`, y la `fuente` nombra los documentos citados («Documentos SPAOI:
+  politica_caducidad v1»). Si no hay fragmentos, `data.notas` indica si no hay documentos o si
+  no cubren la pregunta.
 - `tools_used` lista las herramientas llamadas (sin repetir) y `sources` las fuentes de las
   llamadas correctas. Si el agente supera 12 pasos sin responder, se devuelve `503
   agent_unavailable`.

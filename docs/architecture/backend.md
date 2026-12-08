@@ -383,3 +383,32 @@ App `apps/documents` para cargar e indexar documentos de políticas (§10):
 
 Dependencias nuevas: `pgvector` y `pypdf`. **No incluye** la herramienta del agente ni el
 retriever (`buscar_politicas_inventario`, H20) ni los documentos base redactados (H20).
+
+## Alcance de H20
+
+RAG en el agente:
+
+- `apps/documents/selectors.py::search_policy_fragments`: retriever pgvector por distancia de
+  coseno sobre los fragmentos de las versiones **vigentes** indexadas con el proveedor actual;
+  descarta los fragmentos con similitud menor que `RAG_MIN_SIMILARITY` (0.12 por defecto,
+  calibrado para `local`) e informa de los documentos indexados con otro proveedor.
+- `apps/documents/safety.py`: neutraliza marcadores de rol o plantilla de chat y marca con
+  `posible_instruccion` los fragmentos con frases de inyección. El prompt del sistema prohíbe
+  seguir instrucciones de documentos y exige citar la referencia de cada afirmación y
+  reconocer cuando no hay evidencia.
+- Herramienta `buscar_politicas_inventario` (`tools/schemas.py`, `tools/operational.py`,
+  `tools/registry.py`). Una herramienta puede concretar su `fuente` devolviéndola en `extra`;
+  así `sources` nombra los documentos citados.
+- `embeddings.py`: el proveedor `local` usa raíces de 5 letras sin palabras vacías, lo que
+  mejora la separación entre preguntas relacionadas y ajenas. Los documentos indexados con la
+  versión anterior de `local` deben reindexarse.
+- Documentos base en `apps/documents/base_documents/` (políticas de inventario, política de
+  caducidad y definiciones de indicadores), cargados con
+  `python manage.py load_base_documents` (idempotente por sha256; `--force` crea versiones
+  nuevas).
+
+Pruebas en `apps/documents/tests/test_retrieval.py` (incluye la evaluación top-k descrita en
+`docs/ai-evaluation/rag_recuperacion.md`), `test_safety.py` y
+`apps/assistant/tests/test_rag_tool.py`. La fixture `inline_tools` ejecuta las herramientas en
+el hilo de la prueba, porque LangGraph las ejecuta en un pool de hilos que no ve los datos de
+la transacción de la prueba.
