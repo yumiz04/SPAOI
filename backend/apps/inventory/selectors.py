@@ -66,6 +66,11 @@ def list_movements(
     )
 
 
+def list_locations() -> QuerySet[Location]:
+    """Ubicaciones de AdventureWorks ordenadas por nombre (son 14)."""
+    return Location.objects.order_by("name", "location_id")
+
+
 def location_exists(location_id: int) -> bool:
     """Comprueba que la ubicación exista en AdventureWorks.
 

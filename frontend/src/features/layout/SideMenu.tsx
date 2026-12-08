@@ -69,7 +69,10 @@ export function SideMenu({ onNavigate }: SideMenuProps) {
               key={item.path}
               component={RouterLink}
               to={item.path}
-              selected={location.pathname === item.path}
+              selected={
+                location.pathname === item.path ||
+                location.pathname.startsWith(`${item.path}/`)
+              }
               onClick={onNavigate}
               sx={{ borderRadius: 1, mb: 0.5 }}
             >

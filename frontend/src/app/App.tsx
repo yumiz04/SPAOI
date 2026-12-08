@@ -6,8 +6,11 @@ import { AppLayout } from '../features/layout/AppLayout'
 import { AssistantPage } from '../pages/AssistantPage'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { DashboardPage } from '../pages/DashboardPage'
+import { InventoryPage } from '../pages/InventoryPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { ProductDetailPage } from '../pages/ProductDetailPage'
+import { ProductsPage } from '../pages/ProductsPage'
 
 export function App() {
   return (
@@ -20,24 +23,9 @@ export function App() {
         <Route element={<AppLayout />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route
-            path="/products"
-            element={
-              <ComingSoonPage
-                title="Productos"
-                description="El catálogo de productos se habilitará en una historia posterior."
-              />
-            }
-          />
-          <Route
-            path="/inventory"
-            element={
-              <ComingSoonPage
-                title="Inventario"
-                description="Las existencias por ubicación se habilitarán en una historia posterior."
-              />
-            }
-          />
+          <Route path="/products" element={<ProductsPage />} />
+          <Route path="/products/:productId" element={<ProductDetailPage />} />
+          <Route path="/inventory" element={<InventoryPage />} />
           <Route
             path="/movements"
             element={
