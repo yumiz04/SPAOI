@@ -35,6 +35,7 @@ services:
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-UTC}
       DATABASE_URL: ${DATABASE_URL:-postgresql://app_user:change_me@db:5432/inventory}
+      AW_DATABASE_URL: ${AW_DATABASE_URL:-postgresql://aw_reader:change_me@db:5432/inventory}
       LLM_PROVIDER: ${LLM_PROVIDER:-fake}
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
       AGENT_MAX_TOKENS: ${AGENT_MAX_TOKENS:-4000}

@@ -10,6 +10,10 @@ volumen `db_data` está vacío**, en orden alfabético:
 - `02_aw_reader.sh`: crea el rol `aw_reader` con contraseña de `AW_DB_PASSWORD`, le da `USAGE`
   y `SELECT` sobre los cinco esquemas y fuerza `default_transaction_read_only = on`.
 
+El esquema `app`, donde viven las tablas propias del sistema, **no** se crea aquí: lo crea
+la migración `core.0001_crear_esquema_app` al ejecutar `migrate`, de modo que también exista
+en la base de pruebas. Ver `docs/database/extension_app.md`.
+
 Para volver a ejecutar los scripts hay que borrar los datos:
 
 ```bash

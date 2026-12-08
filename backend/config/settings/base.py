@@ -50,6 +50,17 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.assistant",
+    # AdventureWorks (solo lectura, managed=False).
+    "apps.catalog",
+    "apps.inventory",
+    "apps.sales",
+    "apps.purchasing",
+    "apps.suppliers",
+    # Extensiones propias en el esquema `app`.
+    "apps.lots",
+    "apps.alerts",
+    "apps.risk",
+    "apps.forecasting",
 ]
 
 MIDDLEWARE = [
@@ -82,17 +93,34 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# dj-database-url lee DATABASE_URL del entorno. El valor por defecto coincide
-# con el desarrollo local de `.env.example` y nunca es válido en producción.
+# dj-database-url lee las URL del entorno. Los valores por defecto coinciden
+# con el desarrollo local de `.env.example` y nunca son válidos en producción.
+#
+# `default` escribe en el esquema `app`; `aw` lee los esquemas originales de
+# AdventureWorks con el rol `aw_reader`. La opción de conexión refuerza el
+# solo lectura incluso si la URL apuntara por error a un rol con escritura.
+_DATABASE_URL = env(
+    "DATABASE_URL",
+    "postgresql://app_user:change_me@db:5432/inventory",
+)
+_AW_DATABASE_URL = env(
+    "AW_DATABASE_URL",
+    "postgresql://aw_reader:change_me@db:5432/inventory",
+)
+_aw_database = dj_database_url.parse(_AW_DATABASE_URL, conn_max_age=0)
+_aw_options = _aw_database.setdefault("OPTIONS", {})
+_aw_options["options"] = (
+    f"{_aw_options.get('options', '')} -c default_transaction_read_only=on".strip()
+)
+
 DATABASES = {
-    "default": dj_database_url.config(
-        default=env(
-            "DATABASE_URL",
-            "postgresql://app_user:change_me@db:5432/inventory",
-        ),
-        conn_max_age=0,
-    )
+    "default": dj_database_url.parse(_DATABASE_URL, conn_max_age=0),
+    "aw": _aw_database,
 }
+
+# Impide que las tablas de AdventureWorks pasen por migraciones o por la
+# conexión de escritura. Ver `apps/core/routers.py`.
+DATABASE_ROUTERS = ["apps.core.routers.AdventureWorksRouter"]
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

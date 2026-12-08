@@ -15,13 +15,26 @@ backend/
 │   ├── settings/{base,dev,test,prod}.py
 │   ├── urls.py · wsgi.py · asgi.py
 ├── apps/
-│   ├── core/        # formato de errores, CSRF, paginación
-│   ├── accounts/    # User, roles, login/logout/me, setup_roles
-│   └── ...          # catalog, inventory, ... (H05 en adelante)
+│   ├── core/         # errores, CSRF, paginación, router y base AW, migración del esquema app
+│   ├── accounts/     # User, roles, login/logout/me, setup_roles
+│   ├── assistant/    # agente, proveedores LLM, chat
+│   ├── catalog/      # productcategory, productsubcategory, product (AW)
+│   ├── inventory/    # location, productinventory, transactionhistory (AW)
+│   ├── sales/        # salesorderheader, salesorderdetail (AW)
+│   ├── purchasing/   # shipmethod, purchaseorderheader/detail (AW)
+│   ├── suppliers/    # vendor, productvendor (AW)
+│   ├── lots/         # app_lote
+│   ├── alerts/       # app_alerta
+│   ├── risk/         # app_configuracion_riesgo, app_evaluacion_riesgo
+│   └── forecasting/  # app_pronostico
 ├── requirements/{base,dev}.txt
 ├── pyproject.toml   # ruff y pytest
 ├── Dockerfile · .dockerignore · entrypoint.sh
 ```
+
+Las apps marcadas **AW** exponen modelos `managed = False` de solo lectura; las demás
+administran tablas propias en el esquema `app` (ver
+[`docs/database/extension_app.md`](../database/extension_app.md)).
 
 Cada app sigue `models.py` → `selectors.py` (lecturas) / `services.py` (lógica) →
 `serializers.py` → `views.py` → `urls.py` → `tests/`. Las vistas validan y delegan; no
@@ -41,7 +54,9 @@ Todo se toma de variables de entorno (12-factor); no hay secretos en el reposito
 | `DJANGO_ALLOWED_HOSTS` | Hosts permitidos | `localhost,127.0.0.1` |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Orígenes del frontend | `http://localhost:5173,...` |
 | `DJANGO_TIME_ZONE` | Zona horaria | `UTC` |
-| `DATABASE_URL` | Conexión PostgreSQL (app) | `postgresql://app_user:change_me@db:5432/inventory` |
+| `DATABASE_URL` | Conexión PostgreSQL de escritura (esquema `app`) | `postgresql://app_user:change_me@db:5432/inventory` |
+| `AW_DATABASE_URL` | Conexión de solo lectura a AdventureWorks | `postgresql://aw_reader:change_me@db:5432/inventory` |
+| `POSTGRES_*` · `AW_DB_USER` · `AW_DB_PASSWORD` | Credenciales del servicio `db` de Compose | `change_me` |
 | `LLM_PROVIDER` | Proveedor del agente: `gemini`, `ollama`, `openrouter` o `fake` | `fake` |
 | `GEMINI_API_KEY` · `GEMINI_MODEL` | Credencial y modelo de Gemini | vacío · `gemini-3.8-flash` |
 | `OPENROUTER_API_KEY` · `OPENROUTER_MODEL` | Credencial y modelo de OpenRouter | vacío · `openrouter/auto` |
@@ -51,6 +66,35 @@ Todo se toma de variables de entorno (12-factor); no hay secretos en el reposito
 `config/settings/prod.py` exige `DJANGO_SECRET_KEY` y `DJANGO_ALLOWED_HOSTS`, activa
 cookies `Secure` y HSTS opcional. El proveedor de despliegue está pendiente (H30); no se
 añade configuración de ningún cloud.
+
+## Fuentes de datos: AdventureWorks y esquema `app`
+
+AdventureWorks y las tablas propias comparten la base `inventory`, pero se accede con
+roles distintos. El detalle está en
+[ADR 0005](adr/0005-fuentes-de-datos-adventureworks.md).
+
+| Alias | Rol | Uso |
+|---|---|---|
+| `default` | `app_user` | Tablas de Django, esquema `app`; es la conexión de escritura. |
+| `aw` | `aw_reader` | Solo lectura de los esquemas originales; la sesión fija `default_transaction_read_only = on`. |
+
+- `apps/core/models.py::AdventureWorksModel` es la base abstracta con `managed = False`.
+  Cada modelo AW repite `managed = False` en su propio `Meta` (Django no hereda la
+  opción si el hijo declara `Meta`) y usa `db_table` calificado, por ejemplo
+  `'"production"."product"'`.
+- `apps/core/routers.py::AdventureWorksRouter` envía las lecturas **y escrituras** de los
+  modelos AW al alias `aw` y bloquea sus migraciones. La escritura falla en PostgreSQL
+  porque la transacción es de solo lectura.
+- Las tablas propias se declaran con `db_table = '"app"."app_*"'` y se administran con
+  migraciones normales. El esquema `app` lo crea `core.0001_crear_esquema_app`.
+- En `app_*`, `product_id` y `location_id` son enteros con índice, **no** `ForeignKey` a
+  AdventureWorks: las tablas de origen no se migran ni existen en la base de pruebas.
+- En pruebas, el alias `aw` es `TEST.MIRROR` de `default` para no crear dos bases; no hay
+  tablas que migrar en él porque los modelos AW son `managed = False`.
+
+Al agregar tablas de origen: confirma el esquema en
+[`docs/database/diccionario_datos.md`](../database/diccionario_datos.md), no declares
+`ForeignKey` hacia tablas `app_*` y no añadas migraciones a las apps AW.
 
 ## Autenticación y sesión
 
@@ -129,7 +173,9 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
 
 Pruebas: pytest + pytest-django contra PostgreSQL real, con `config.settings.test`
 (`PASSWORD_HASHERS` rápidos). `pyproject.toml` fija `--ds=config.settings.test` para que la
-variable de entorno del contenedor no lo sobrescriba. Nunca se depende de una API LLM real.
+variable de entorno del contenedor no lo sobrescriba. El alias `aw` se define como
+`TEST.MIRROR` de `default`, de modo que la suite solo crea una base. Nunca se depende de una
+API LLM real.
 
 ## Alcance de H06
 
@@ -142,3 +188,13 @@ Incluye la interfaz `LLMProvider` y sus adaptadores, la app `assistant` con Lang
 prompt de reglas, y `POST /api/agent/chat/` con pruebas usando `LLM_PROVIDER=fake`.
 **No incluye** herramientas de consulta (H17), persistencia/auditoría de conversaciones
 (H18), LangGraph (H26), la interfaz de chat (H16) ni despliegue (H30).
+
+## Alcance de H05
+
+Incluye los modelos `managed = False` de AdventureWorks (`catalog`, `inventory`, `sales`,
+`purchasing`, `suppliers`), las tablas `app_lote`, `app_alerta`,
+`app_configuracion_riesgo`, `app_evaluacion_riesgo` y `app_pronostico` con `CHECK` e
+índices, el router `AdventureWorksRouter`, el alias `aw`, la migración que crea el esquema
+`app` y las pruebas de metadatos, restricciones, índices y migraciones.
+**No incluye** endpoints de consulta (H08–H10), el motor de reglas (H21), la lógica difusa
+(H23), los pronósticos (H24) ni las tablas de RAG y auditoría (H18/H19).
