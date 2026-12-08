@@ -247,4 +247,5 @@ def test_agent_only_has_read_tools(user):
         "consultar_lotes",
         TOOL,
         "evaluar_reglas_negocio",
+        "evaluar_riesgo_desabasto",
     }

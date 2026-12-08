@@ -475,3 +475,28 @@ reentrenamiento con conversaciones reales.
 
 Pruebas en `apps/dashboard/tests/test_dashboard_api.py`.
 
+## Alcance de H23
+
+Riesgo de desabasto con lógica difusa en `apps/risk` (diseño y escenarios en
+`docs/ai-evaluation/riesgo_difuso.md`):
+
+- `fuzzy.py`: funciones de pertenencia (cobertura, tiempo de entrega, variabilidad y
+  riesgo), base de 27 reglas que incluye las de la §8.4, inferencia suma-producto y
+  defuzzificación por centroide con scikit-fuzzy.
+- `services.py::evaluate_risk`: calcula las entradas con los selectores nuevos
+  `weekly_units_sold` y `last_sale_date` (sales) y `declared_lead_times` (suppliers), trata
+  los casos indefinidos, produce la salida explicable y, con `persist`, guarda en
+  `app_evaluacion_riesgo` (columna nueva `detalle`, migración `0002`).
+- API `GET /api/risks/` (cualquier rol) y `POST /api/risks/evaluate/` (administrador o
+  encargado), herramienta del agente `evaluar_riesgo_desabasto` (sin guardar) y comando
+  `python manage.py evaluate_stockout_risk [--date] [--product] [--location] [--dry-run]`.
+- La intención `riesgo` del clasificador (H22) sugiere ahora `evaluar_riesgo_desabasto`.
+- Dependencias nuevas: `scikit-fuzzy`, `numpy` y `scipy` (scikit-fuzzy 0.5 no declara las
+  suyas). Hay que reconstruir la imagen del backend.
+
+Pruebas en `apps/risk/tests/` (`test_fuzzy.py`, `test_risk_services.py`,
+`test_risk_api.py`).
+
+**No incluye** la evaluación programada, la generación de alertas a partir del riesgo, la
+edición de umbrales desde la API ni la interfaz de riesgo en el frontend (el dashboard de H14
+ya muestra el riesgo alto cuando hay evaluaciones).

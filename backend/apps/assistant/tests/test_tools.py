@@ -22,6 +22,7 @@ REQUIRED_TOOLS = {
     "consultar_lotes",
     "buscar_politicas_inventario",
     "evaluar_reglas_negocio",
+    "evaluar_riesgo_desabasto",
 }
 
 

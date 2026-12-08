@@ -153,6 +153,18 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```bash
   docker compose exec backend python manage.py evaluate_intent_classifier --terms 8
   ```
+- Riesgo de desabasto (H23): un motor de lógica difusa combina cobertura, tiempo de entrega y
+  variabilidad de la demanda en un riesgo 0–100 (bajo, medio o alto) explicado con sus
+  variables y reglas activadas. `POST /api/risks/evaluate/` (administrador o encargado) lo
+  calcula y guarda, `GET /api/risks/` lista la última evaluación y el agente lo consulta con
+  `evaluar_riesgo_desabasto`. Tras actualizar, reconstruye la imagen (dependencia
+  `scikit-fuzzy`) y evalúa con:
+
+  ```bash
+  docker compose exec backend python manage.py evaluate_stockout_risk   # --dry-run para no guardar
+  ```
+
+  Detalle en `docs/ai-evaluation/riesgo_difuso.md`.
 
 ### Frontend
 

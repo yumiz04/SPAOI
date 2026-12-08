@@ -29,6 +29,7 @@ from .schemas import (
     ConsultarProveedoresArgs,
     ConsultarVentasArgs,
     EvaluarReglasArgs,
+    EvaluarRiesgoArgs,
 )
 
 logger = logging.getLogger(__name__)
@@ -149,6 +150,22 @@ TOOLS: tuple[ToolSpec, ...] = (
         fuente=(
             "Motor de reglas SPAOI sobre app.app_lote, production.product, "
             "production.productinventory y purchasing.purchaseorderdetail"
+        ),
+    ),
+    ToolSpec(
+        name="evaluar_riesgo_desabasto",
+        description=(
+            "Calcula con lógica difusa el riesgo de desabasto (0–100, nivel bajo/medio/alto) "
+            "por producto y ubicación a partir de la cobertura, el tiempo de entrega y la "
+            "variabilidad de la demanda, con la explicación de cada resultado. Ordena del "
+            "mayor al menor riesgo. Filtros opcionales: producto_id, ubicacion_id, nivel y "
+            "fecha_referencia."
+        ),
+        schema=EvaluarRiesgoArgs,
+        handler=operational.evaluar_riesgo_desabasto,
+        fuente=(
+            "Motor difuso SPAOI sobre production.productinventory, sales.salesorderdetail "
+            "y purchasing.productvendor"
         ),
     ),
 )

@@ -86,6 +86,14 @@ class EvaluacionRiesgo(models.Model):
     )
     nivel = models.CharField(max_length=6, choices=Nivel.choices)
     explicacion = models.TextField()
+    detalle = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=(
+            "Salida explicable (H23): fecha de referencia, variables, pertenencias, "
+            "reglas activadas, datos faltantes y umbrales usados."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

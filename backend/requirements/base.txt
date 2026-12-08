@@ -11,3 +11,8 @@ dj-database-url>=2.2,<3
 # RAG (H19): columna vector de pgvector y extracción de texto de PDF.
 pgvector>=0.4,<0.6
 pypdf>=5,<8
+# Riesgo de desabasto (H23): inferencia difusa. scikit-fuzzy 0.5 no declara sus
+# dependencias, así que numpy y scipy se fijan aquí.
+scikit-fuzzy>=0.5,<0.6
+numpy>=2,<3
+scipy>=1.13,<2
