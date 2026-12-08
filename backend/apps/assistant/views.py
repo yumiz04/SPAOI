@@ -17,7 +17,10 @@ class AgentChatView(APIView):
         responses={200: ChatResponseSerializer},
         description=(
             "Envía un mensaje al agente conversacional. Requiere sesión y token CSRF. "
-            "En H15 no se persiste la conversación ni se ejecutan herramientas."
+            "El agente consulta datos con herramientas de solo lectura; `data.items` trae "
+            "el resultado de cada llamada `{herramienta, ok, data, filtros, fuente, error}`, "
+            "`tools_used` sus nombres y `sources` las fuentes citables. La conversación aún "
+            "no se persiste (H18)."
         ),
     )
     def post(self, request):
