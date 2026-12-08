@@ -17,7 +17,9 @@ conversacional mínimo con proveedor LLM intercambiable (`LLM_PROVIDER`), prompt
 modelos de AdventureWorks de solo lectura y API operativa de catálogo, existencias,
 movimientos, ventas, compras, proveedores y lotes con caducidades y alertas. H12 completada:
 vistas web de productos (tabla paginada con búsqueda y filtros, detalle con existencias por
-ubicación en barras) e inventario por ubicación. El prototipo
+ubicación en barras) e inventario por ubicación. H13 completada: vistas web de movimientos,
+ventas con gráfica de tendencia mensual, compras, proveedores y lotes con la caducidad
+próxima resaltada. El prototipo
 anterior queda archivado en el tag `legacy-v0`.
 
 ## Stack
@@ -113,7 +115,7 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   `GET /api/auth/me/`. Cookies de sesión `HttpOnly` + token CSRF en `X-CSRFToken`; nada en
   `localStorage`. Contrato completo en [docs/api/contrato_api.md](docs/api/contrato_api.md).
 - Consultas operativas (solo lectura de AdventureWorks): `/api/products/`, `/api/categories/`,
-  `/api/inventory/`, `/api/locations/`, `/api/movements/`, `/api/sales/`, `/api/purchase-orders/` y
+  `/api/inventory/`, `/api/locations/`, `/api/movements/`, `/api/sales/`, `/api/sales/trend/`, `/api/purchase-orders/` y
   `/api/suppliers/`.
 - Lotes: `GET /api/lots/` para cualquier usuario con sesión; `POST`, `PUT`, `PATCH` y
   `DELETE` exigen el rol `administrador` y token CSRF. `expires_at` es opcional y nunca se

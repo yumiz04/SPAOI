@@ -39,3 +39,23 @@ class SalesQuerySerializer(serializers.Serializer):
 
     def validate(self, attrs: dict) -> dict:
         return validate_period(attrs)
+
+
+class SalesTrendPointSerializer(serializers.Serializer):
+    """Un mes de la tendencia: ``month`` en formato ``YYYY-MM``."""
+
+    month = serializers.SerializerMethodField()
+    units_sold = serializers.IntegerField()
+    orders = serializers.IntegerField()
+
+    def get_month(self, obj: dict) -> str:
+        return obj["month"].strftime("%Y-%m")
+
+
+class SalesTrendSerializer(serializers.Serializer):
+    """Respuesta de ``GET /api/sales/trend/``: filtros aplicados y meses."""
+
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    product_id = serializers.IntegerField(allow_null=True)
+    results = SalesTrendPointSerializer(many=True)
