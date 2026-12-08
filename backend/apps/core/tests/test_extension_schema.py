@@ -13,6 +13,8 @@ EXTENSION_TABLES = {
     "app_conversacion",
     "app_mensaje",
     "app_evento_agente",
+    "app_documento",
+    "app_fragmento_documento",
 }
 
 EXPECTED_CHECK_CONSTRAINTS = {
@@ -42,6 +44,12 @@ EXPECTED_CHECK_CONSTRAINTS = {
         "app_pronostico_ventana_positiva",
     },
     "app_mensaje": {"app_mensaje_rol_valido"},
+    "app_documento": {
+        "app_documento_tipo_valido",
+        "app_documento_estado_valido",
+        "app_documento_version_positiva",
+        "app_documento_vigente_indexado",
+    },
 }
 
 EXPECTED_INDEXES = {
@@ -81,6 +89,13 @@ EXPECTED_INDEXES = {
         "app_evento_ok_idx",
         "app_evento_mensaje_orden",
     },
+    "app_documento": {
+        "app_documento_version_unica",
+        "app_documento_una_vigente",
+        "app_documento_estado_idx",
+        "app_documento_fecha_idx",
+    },
+    "app_fragmento_documento": {"app_fragmento_orden_unico", "app_fragmento_embedding_idx"},
 }
 
 
@@ -125,5 +140,22 @@ def test_extension_migrations_are_applied():
     executor = MigrationExecutor(connection)
     applied = set(executor.loader.applied_migrations)
     assert ("core", "0001_crear_esquema_app") in applied
-    for app_label in ("alerts", "assistant", "forecasting", "lots", "risk"):
+    for app_label in ("alerts", "assistant", "documents", "forecasting", "lots", "risk"):
         assert (app_label, "0001_initial") in applied
+
+
+def test_pgvector_extension_and_column_are_available():
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+        assert cursor.fetchone() is not None
+        cursor.execute(
+            """
+            SELECT format_type(a.atttypid, a.atttypmod)
+            FROM pg_attribute AS a
+            JOIN pg_class AS c ON c.oid = a.attrelid
+            JOIN pg_namespace AS n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'app' AND c.relname = 'app_fragmento_documento'
+              AND a.attname = 'embedding'
+            """
+        )
+        assert cursor.fetchone() == ("vector(768)",)

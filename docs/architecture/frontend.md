@@ -240,3 +240,16 @@ pertenecen a la persistencia de H18. Mientras no estén disponibles, el panel mu
 y no bloquea el chat. **No incluye** la ejecución real de herramientas (H17), la persistencia
 y auditoría del backend (H18), RAG (H19–H20) ni el motor de reglas y Bayes (H21–H22).
 Desde H18 ambos recursos existen, así que el panel muestra el historial guardado.
+
+## Alcance de H19
+
+`/admin` deja de ser un aviso y enlaza a `/admin/documents` (sólo rol `administrador`):
+
+- `features/documents/DocumentUploadForm.tsx`: selecciona un `.txt`, `.md` o `.pdf` (el
+  formato se revisa antes de enviar; el tamaño lo valida el backend), nombre opcional y
+  resultado de la indexación con los primeros fragmentos, o un aviso si se guardó sin indexar.
+- `features/documents/DocumentList.tsx`: versiones con estado, vigencia, fragmentos,
+  proveedor, carga e indexación; filtros por estado y «solo vigentes» en la URL; botón
+  Reindexar por fila con su resultado o el error `503`.
+- `services/apiClient.ts` acepta `FormData`: no fija `Content-Type` para que el navegador
+  envíe `multipart/form-data` con su boundary, y mantiene cookies y `X-CSRFToken`.

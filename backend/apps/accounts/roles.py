@@ -14,7 +14,7 @@ ANALISTA = "analista"
 ROLES = (ADMINISTRADOR, ENCARGADO, ANALISTA)
 
 ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
-    # El administrador gestiona las cuentas y los lotes del sistema.
+    # El administrador gestiona las cuentas, los lotes y los documentos RAG.
     ADMINISTRADOR: (
         "accounts.add_user",
         "accounts.change_user",
@@ -22,6 +22,8 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "accounts.view_user",
         "alerts.change_alerta",
         "alerts.view_alerta",
+        "documents.view_documento",
+        "documents.view_fragmentodocumento",
         "lots.add_lote",
         "lots.change_lote",
         "lots.delete_lote",

@@ -1,0 +1,40 @@
+import DescriptionIcon from '@mui/icons-material/Description'
+import Alert from '@mui/material/Alert'
+import Box from '@mui/material/Box'
+import Card from '@mui/material/Card'
+import CardActionArea from '@mui/material/CardActionArea'
+import CardContent from '@mui/material/CardContent'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
+import { Link as RouterLink } from 'react-router-dom'
+
+export function AdminPage() {
+  return (
+    <Box>
+      <Typography component="h1" variant="h4" gutterBottom>
+        Administración
+      </Typography>
+      <Stack spacing={2} sx={{ maxWidth: 640 }}>
+        <Card variant="outlined">
+          <CardActionArea component={RouterLink} to="/admin/documents">
+            <CardContent>
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                <DescriptionIcon color="primary" />
+                <Box>
+                  <Typography variant="h6">Documentos RAG</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Carga, versiona y reindexa las políticas y manuales que consulta el asistente.
+                  </Typography>
+                </Box>
+              </Stack>
+            </CardContent>
+          </CardActionArea>
+        </Card>
+        <Alert severity="info">
+          La administración de usuarios y de parámetros de riesgo se habilitará en una historia
+          posterior.
+        </Alert>
+      </Stack>
+    </Box>
+  )
+}

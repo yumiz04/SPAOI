@@ -41,6 +41,8 @@ def test_setup_roles_assigns_permissions_by_role():
         ("accounts", "view_user"),
         ("alerts", "change_alerta"),
         ("alerts", "view_alerta"),
+        ("documents", "view_documento"),
+        ("documents", "view_fragmentodocumento"),
         ("lots", "add_lote"),
         ("lots", "change_lote"),
         ("lots", "delete_lote"),

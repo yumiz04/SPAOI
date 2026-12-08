@@ -102,7 +102,9 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
   const headers = new Headers(options.headers)
   headers.set('Accept', 'application/json')
 
-  if (options.body !== undefined) {
+  // Con FormData el navegador fija `multipart/form-data` y su boundary.
+  const isForm = options.body instanceof FormData
+  if (options.body !== undefined && !isForm) {
     headers.set('Content-Type', 'application/json')
   }
   if (!SAFE_METHODS.has(method)) {
@@ -112,7 +114,12 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
   const response = await fetch(resolveUrl(path), {
     method,
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body:
+      options.body === undefined
+        ? undefined
+        : isForm
+          ? (options.body as FormData)
+          : JSON.stringify(options.body),
     credentials: 'include',
     signal: options.signal,
   })

@@ -26,6 +26,8 @@ El esquema pertenece a `app_user`; `aw_reader` no tiene acceso a él.
 | `app.app_conversacion` | `assistant` | `Conversacion` | Conversaciones de cada usuario con el agente (H18). |
 | `app.app_mensaje` | `assistant` | `Mensaje` | Mensajes del usuario y del asistente (H18). |
 | `app.app_evento_agente` | `assistant` | `EventoAgente` | Auditoría de cada llamada a herramienta del agente (H18). |
+| `app.app_documento` | `documents` | `Documento` | Versiones de documentos para RAG con su texto y estado de indexación (H19). |
+| `app.app_fragmento_documento` | `documents` | `FragmentoDocumento` | Fragmentos con su embedding `vector(768)` de pgvector (H19). |
 
 ### `app.app_lote`
 
@@ -135,6 +137,44 @@ Sólo se guardan las respuestas correctas del agente, en una transacción. El re
 consulta en el admin de Django (`/admin/assistant/`), de solo lectura; sólo un superusuario
 puede borrar.
 
+### `app.app_documento`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `nombre` | varchar(150) | no | Identifica el documento; cada carga es una versión |
+| `nombre_archivo` | varchar(255) | no | Nombre original del archivo |
+| `tipo` | varchar(4) | no | `txt`, `md`, `pdf` (`CHECK`) |
+| `version` | integer | no | ≥ 1; único por `nombre` (`app_documento_version_unica`) |
+| `estado` | varchar(12) | no | `procesando`, `indexado`, `error` (`CHECK`); índice |
+| `vigente` | boolean | no | Versión indexada más reciente; una por `nombre` (índice único parcial `app_documento_una_vigente`) y sólo si está `indexado` (`CHECK app_documento_vigente_indexado`) |
+| `tamano_bytes` | integer | no | Tamaño del archivo cargado |
+| `sha256` | varchar(64) | no | Huella del archivo para trazabilidad |
+| `texto` | text | no | Texto extraído; en PDF, páginas separadas por `\f`. Se reutiliza al reindexar |
+| `proveedor_embeddings` | varchar(20) | no | `local`, `ollama` o `gemini`; vacío si nunca se indexó |
+| `total_fragmentos` | integer | no | Fragmentos de la última indexación correcta |
+| `error` | varchar(300) | no | Motivo del fallo de indexación, sin detalles del proveedor |
+| `cargado_por_id` | bigint | sí | FK al usuario (`ON DELETE SET NULL`) |
+| `fecha_carga` | timestamptz | no | Índice `app_documento_fecha_idx` |
+| `fecha_indexacion` | timestamptz | sí | Última indexación correcta |
+
+El archivo original no se guarda: sólo su texto, tamaño y huella.
+
+### `app.app_fragmento_documento`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `documento_id` | bigint | no | FK a `app_documento` (`ON DELETE CASCADE`) |
+| `orden` | integer | no | Posición; único por documento (`app_fragmento_orden_unico`) |
+| `pagina` | integer | sí | Página del PDF; nulo en texto y Markdown |
+| `contenido` | text | no | Hasta 1000 caracteres |
+| `embedding` | vector(768) | no | Índice HNSW `app_fragmento_embedding_idx` con `vector_cosine_ops` |
+
+La migración `documents.0001_initial` ejecuta `CREATE EXTENSION IF NOT EXISTS vector` (además
+de `database/scripts/init/00_extensions.sql`) para que la extensión exista en bases ya creadas
+y en la de pruebas; requiere que `app_user` pueda crear extensiones, como en Compose.
+
 ## Índices
 
 Todas las tablas tienen índices sobre `product_id`, `location_id`, sus fechas relevantes y
@@ -195,6 +235,9 @@ lote. Las alertas de desabasto, stock bajo y exceso se generan en H21.
 - `apps/assistant/tests/test_audit.py` cubre el registro de conversaciones, mensajes y
   eventos, los resúmenes sin secretos, el aislamiento por usuario de la API de historial y
   el admin de solo lectura.
+- `apps/documents/tests/` cubre la extracción y fragmentación, los proveedores de
+  embeddings, la carga con validación de formato y tamaño, el versionado, la reindexación y
+  una búsqueda por similitud de coseno sobre pgvector.
 - `apps/lots/tests/test_lots_api.py` cubre el CRUD, los permisos por rol, CSRF, la validación
   de producto/ubicación, la unicidad del código y los estados de caducidad.
   `apps/lots/tests/test_seed_lots.py` prueba el comando de demostración y
