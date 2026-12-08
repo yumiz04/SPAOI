@@ -171,6 +171,15 @@ OPENROUTER_BASE_URL = env("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", "http://ollama:11434")
 OLLAMA_MODEL = env("OLLAMA_MODEL", "qwen3:8b")
 
+# --- Lotes y caducidad ---------------------------------------------------
+# Días naturales de antelación con los que se considera que un lote caduca
+# pronto. Se usa para el estado ``proximo`` de la API y para las alertas de
+# caducidad; el comando `generate_expiry_alerts` puede sobreescribirlo con
+# `--days`. No hay tabla de configuración: es un parámetro de despliegue.
+EXPIRY_ALERT_DAYS = int(env("EXPIRY_ALERT_DAYS", "30"))
+if EXPIRY_ALERT_DAYS < 0:
+    raise ImproperlyConfigured("EXPIRY_ALERT_DAYS no puede ser negativo.")
+
 # --- Django REST Framework ----------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

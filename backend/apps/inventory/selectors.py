@@ -8,11 +8,12 @@ paginen en la vista.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 
 from django.db.models import QuerySet
 
-from apps.inventory.models import ProductInventory, TransactionHistory
+from apps.inventory.models import Location, ProductInventory, TransactionHistory
 
 # Cota de seguridad para el periodo de movimientos: un año. El dump histórico
 # abarca 2013-07-31 → 2014-08-03, así que un año cubre todo el rango útil.
@@ -63,3 +64,17 @@ def list_movements(
         )
         .order_by("-transaction_date", "-transaction_id")
     )
+
+
+def location_exists(location_id: int) -> bool:
+    """Comprueba que la ubicación exista en AdventureWorks.
+
+    Las tablas de extensión guardan ``location_id`` como referencia lógica, sin
+    clave foránea; la validación se hace aquí antes de escribir.
+    """
+    return Location.objects.filter(location_id=location_id).exists()
+
+
+def locations_by_ids(location_ids: Iterable[int]) -> dict[int, Location]:
+    """Hidrata ubicaciones en una sola consulta, indexadas por ``location_id``."""
+    return Location.objects.in_bulk(list(location_ids))

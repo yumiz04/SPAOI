@@ -108,9 +108,51 @@ AdventureWorks son `managed = False`, no se migran y no existen en la base de pr
 validación de que el producto o la ubicación existen se hace en los `selectors`/`services`
 antes de escribir, y las lecturas se combinan con los modelos de `catalog` e `inventory`.
 
+## Lotes y alertas de caducidad (H11)
+
+Los lotes se registran con `POST /api/lots/` (sólo `administrador`) y se consultan con
+`GET /api/lots/`. El estado de caducidad se **calcula** en cada lectura; no se guarda en la
+tabla. `app_lote.fecha_caducidad` es opcional y, si no se registró, el sistema no infiere
+ninguna fecha: la API devuelve `expires_at: null`, `days_to_expiry: null` y
+`expiry_status: "sin_caducidad"`.
+
+`EXPIRY_ALERT_DAYS` (variable de entorno, por defecto 30) define el umbral de días naturales
+para considerar un lote «próximo» a caducar. No hay tabla de configuración: es un parámetro
+de despliegue y puede sobreescribirse por ejecución.
+
+### Comandos
+
+```bash
+docker compose exec backend python manage.py seed_lots          # demo + alertas
+docker compose exec backend python manage.py seed_lots --reset  # recrea los DEMO-*
+docker compose exec backend python manage.py generate_expiry_alerts
+docker compose exec backend python manage.py generate_expiry_alerts --days 15
+```
+
+- `seed_lots` registra lotes `DEMO-*` con fechas relativas a hoy (uno próximo a caducar, uno
+  ya vencido y uno sin caducidad) y es idempotente por `(product_id, location_id,
+  codigo_lote)`; `--reset` borra sólo los `DEMO-*`. Al terminar ejecuta
+  `generate_expiry_alerts`, salvo con `--skip-alerts`. Falla si AdventureWorks no está
+  cargado, en lugar de sembrar referencias inexistentes.
+- `generate_expiry_alerts` crea o actualiza **una alerta pendiente por producto y ubicación**
+  de tipo `caducidad`, con el lote más urgente y el número de afectados. Sólo considera
+  lotes con cantidad restante mayor que cero y con fecha registrada. La severidad es
+  determinista: `critica` si ya caducó o caduca hoy, `alta` en el primer tercio del umbral y
+  `media` en el resto. Las alertas resueltas no se reabren; si el lote sigue próximo, la
+  siguiente ejecución crea una pendiente nueva. No se ejecuta automáticamente: lo invoca un
+  programador externo o el equipo.
+
+Las alertas son avisos para revisión humana y **no** modifican existencias ni la cantidad del
+lote. Las alertas de desabasto, stock bajo y exceso se generan en H21.
+
 ## Pruebas
 
 - `apps/core/tests/test_extension_schema.py` verifica que las tablas estén en el esquema
   `app`, que las migraciones se aplicaron y que existen las restricciones e índices.
 - Cada app de extensión prueba sus `CHECK`, unicidad y valores válidos en
   `apps/*/tests/test_models.py`.
+- `apps/lots/tests/test_lots_api.py` cubre el CRUD, los permisos por rol, CSRF, la validación
+  de producto/ubicación, la unicidad del código y los estados de caducidad.
+  `apps/lots/tests/test_seed_lots.py` prueba el comando de demostración y
+  `apps/alerts/tests/test_expiry_alerts.py` la severidad, el umbral, la idempotencia y la
+  conservación de alertas resueltas.

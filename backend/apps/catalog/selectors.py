@@ -7,6 +7,8 @@ vistas: sólo consultas parametrizadas y acotadas.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from django.db.models import Q, QuerySet
 
 from apps.catalog.models import Product, ProductCategory
@@ -45,6 +47,20 @@ def list_products(
 def get_product(product_id: int) -> Product | None:
     """Devuelve un producto con su categoría y unidades, o ``None``."""
     return Product.objects.select_related(*PRODUCT_RELATIONS).filter(product_id=product_id).first()
+
+
+def product_exists(product_id: int) -> bool:
+    """Comprueba que el producto exista en el catálogo de AdventureWorks.
+
+    Las tablas de extensión guardan ``product_id`` como referencia lógica, sin
+    clave foránea; la validación se hace aquí antes de escribir.
+    """
+    return Product.objects.filter(product_id=product_id).exists()
+
+
+def products_by_ids(product_ids: Iterable[int]) -> dict[int, Product]:
+    """Hidrata productos en una sola consulta, indexados por ``product_id``."""
+    return Product.objects.in_bulk(list(product_ids))
 
 
 def list_categories() -> QuerySet[ProductCategory]:
