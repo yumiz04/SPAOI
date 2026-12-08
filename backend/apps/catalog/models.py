@@ -48,6 +48,29 @@ class ProductSubcategory(AdventureWorksModel):
         return self.name
 
 
+class UnitMeasure(AdventureWorksModel):
+    """Unidad de medida (production.unitmeasure).
+
+    AdventureWorks no guarda una unidad de venta por producto: sólo la unidad
+    de la talla y la del peso. Este modelo permite exponer el nombre de esa
+    unidad sin inventar un dato que el origen no tiene.
+    """
+
+    code = models.CharField(max_length=3, primary_key=True, db_column="unitmeasurecode")
+    name = models.CharField(max_length=50, db_column="name")
+    modified_date = models.DateTimeField(db_column="modifieddate")
+
+    class Meta:
+        managed = False
+        db_table = '"production"."unitmeasure"'
+        verbose_name = "unidad de medida"
+        verbose_name_plural = "unidades de medida"
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Product(AdventureWorksModel):
     """Catálogo maestro de productos (production.product).
 
@@ -66,11 +89,24 @@ class Product(AdventureWorksModel):
     standard_cost = models.DecimalField(db_column="standardcost", **MONEY)
     list_price = models.DecimalField(db_column="listprice", **MONEY)
     size = models.CharField(max_length=5, null=True, blank=True, db_column="size")
-    size_unit_measure_code = models.CharField(
-        max_length=3, null=True, blank=True, db_column="sizeunitmeasurecode"
+    size_unit_measure = models.ForeignKey(
+        "catalog.UnitMeasure",
+        db_column="sizeunitmeasurecode",
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
+        related_name="products_by_size",
     )
     weight = models.DecimalField(
         max_digits=8, decimal_places=2, null=True, blank=True, db_column="weight"
+    )
+    weight_unit_measure = models.ForeignKey(
+        "catalog.UnitMeasure",
+        db_column="weightunitmeasurecode",
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
+        related_name="products_by_weight",
     )
     days_to_manufacture = models.IntegerField(db_column="daystomanufacture")
     product_line = models.CharField(max_length=2, null=True, blank=True, db_column="productline")
@@ -98,3 +134,12 @@ class Product(AdventureWorksModel):
 
     def __str__(self) -> str:
         return f"{self.product_number} · {self.name}"
+
+    @property
+    def is_discontinued(self) -> bool:
+        """Fuera de catálogo si terminó su venta o está descontinuado.
+
+        En este dump ``discontinueddate`` es siempre nula, pero se comprueba
+        igualmente para no depender de esa particularidad.
+        """
+        return self.sell_end_date is not None or self.discontinued_date is not None

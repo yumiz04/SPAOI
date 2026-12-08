@@ -177,6 +177,13 @@ variable de entorno del contenedor no lo sobrescriba. El alias `aw` se define co
 `TEST.MIRROR` de `default`, de modo que la suite solo crea una base. Nunca se depende de una
 API LLM real.
 
+Como los modelos AW son `managed = False`, las pruebas que los consultan crean su
+subconjunto de tablas en la base de prueba y siembran datos del dump: ver
+`apps/catalog/tests/conftest.py` para `production.product`, `productcategory`,
+`productsubcategory` y `unitmeasure` (H08). El contenedor `backend` monta
+`database/scripts/referencia` en `/referencia` para que las pruebas ejecuten las consultas
+de referencia.
+
 ## Alcance de H06
 
 Incluye proyecto Django/DRF, sesión + CSRF, roles y pruebas. **No incluye** los modelos de
@@ -198,3 +205,15 @@ Incluye los modelos `managed = False` de AdventureWorks (`catalog`, `inventory`,
 `app` y las pruebas de metadatos, restricciones, índices y migraciones.
 **No incluye** endpoints de consulta (H08–H10), el motor de reglas (H21), la lógica difusa
 (H23), los pronósticos (H24) ni las tablas de RAG y auditoría (H18/H19).
+
+## Alcance de H08
+
+Incluye `GET /api/products/` (búsqueda por nombre y número, filtro por categoría y
+subcategoría, paginación), `GET /api/products/{id}/` (detalle con categoría, subcategoría y
+unidades de talla y peso) y `GET /api/categories/` (categorías con subcategorías). Añade el
+modelo `UnitMeasure` y las FK de unidad en `Product`, los selectores de catálogo, las vistas
+delgadas y sus pruebas contra la consulta de referencia
+`database/scripts/referencia/12_catalogo_productos.sql`. La lista incluye los productos
+fuera de catálogo con `is_discontinued`; no se ocultan datos históricos.
+**No incluye** existencias (H09), movimientos (H10), la interfaz de catálogo (H12) ni las
+herramientas del agente (H17).
