@@ -28,6 +28,7 @@ from .schemas import (
     ConsultarOrdenesCompraArgs,
     ConsultarProveedoresArgs,
     ConsultarVentasArgs,
+    EvaluarReglasArgs,
 )
 
 logger = logging.getLogger(__name__)
@@ -133,6 +134,22 @@ TOOLS: tuple[ToolSpec, ...] = (
         schema=BuscarPoliticasArgs,
         handler=operational.buscar_politicas_inventario,
         fuente=operational.POLICY_SOURCE,
+    ),
+    ToolSpec(
+        name="evaluar_reglas_negocio",
+        description=(
+            "Evalúa las reglas de negocio (lote_vencido, existencia_bajo_minimo, "
+            "orden_compra_atrasada) y devuelve hallazgos ordenados por severidad, con un "
+            "resumen por regla. Úsala para preguntas sobre situaciones anómalas o "
+            "pendientes de atender. Filtros opcionales: regla, fecha_referencia, "
+            "producto_id, ubicacion_id (solo lotes) y severidad."
+        ),
+        schema=EvaluarReglasArgs,
+        handler=operational.evaluar_reglas_negocio,
+        fuente=(
+            "Motor de reglas SPAOI sobre app.app_lote, production.product, "
+            "production.productinventory y purchasing.purchaseorderdetail"
+        ),
     ),
 )
 

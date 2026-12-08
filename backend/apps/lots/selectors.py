@@ -8,6 +8,8 @@ recurso mediante ``products_by_ids``/``locations_by_ids``.
 
 from __future__ import annotations
 
+from datetime import date
+
 from django.db.models import QuerySet
 
 from apps.lots.models import Lote
@@ -56,3 +58,24 @@ def _filter_by_expiry_status(queryset: QuerySet[Lote], status: str) -> QuerySet[
     if status == EXPIRY_VALID:
         return queryset.filter(fecha_caducidad__gte=end)
     return queryset.none()
+
+
+def expired_lots_with_stock(
+    *,
+    as_of: date,
+    product_id: int | None = None,
+    location_id: int | None = None,
+) -> QuerySet[Lote]:
+    """Lotes con cantidad restante cuya caducidad es anterior al día ``as_of``.
+
+    Usa los mismos límites que el estado ``caducado`` (``expiry_bounds``): un lote
+    que caduca el mismo día ``as_of`` todavía no está vencido. Los lotes sin
+    fecha de caducidad nunca aparecen.
+    """
+    start, _ = expiry_bounds(0, today=as_of)
+    queryset = Lote.objects.filter(cantidad__gt=0, fecha_caducidad__lt=start)
+    if product_id is not None:
+        queryset = queryset.filter(product_id=product_id)
+    if location_id is not None:
+        queryset = queryset.filter(location_id=location_id)
+    return queryset.order_by("fecha_caducidad", "product_id", "location_id", "id")

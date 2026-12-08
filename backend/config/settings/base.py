@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "apps.risk",
     "apps.forecasting",
     "apps.documents",
+    "apps.reasoning",
 ]
 
 MIDDLEWARE = [

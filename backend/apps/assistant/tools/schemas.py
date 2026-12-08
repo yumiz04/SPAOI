@@ -173,3 +173,26 @@ class BuscarPoliticasArgs(ToolArgs):
         if len(self.consulta) < 3:
             raise ValueError("consulta debe tener al menos 3 caracteres.")
         return self
+
+
+class EvaluarReglasArgs(ToolArgs):
+    regla: Literal["lote_vencido", "existencia_bajo_minimo", "orden_compra_atrasada"] | None = (
+        Field(default=None, description="Evalúa solo esta regla; por defecto, todas.")
+    )
+    fecha_referencia: date | None = Field(
+        default=None,
+        description=(
+            "Día contra el que se comparan caducidades y fechas de entrega (AAAA-MM-DD); "
+            "por defecto, hoy."
+        ),
+    )
+    producto_id: int | None = Field(default=None, ge=1, description="Limita a un producto.")
+    ubicacion_id: int | None = Field(
+        default=None,
+        ge=1,
+        description="Limita a una ubicación; solo aplica a las reglas de lotes.",
+    )
+    severidad: Literal["critica", "alta", "media", "baja"] | None = Field(
+        default=None, description="Devuelve solo los hallazgos de esta severidad."
+    )
+    limite: int = Limit

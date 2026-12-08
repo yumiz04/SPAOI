@@ -715,7 +715,8 @@ Respuesta `200`:
 - **Herramientas (H17).** El agente consulta datos sólo con herramientas de lectura que
   llaman a los selectores de dominio (nunca SQL): `buscar_productos`, `consultar_existencias`,
   `consultar_movimientos`, `consultar_ventas`, `consultar_ordenes_compra`,
-  `consultar_proveedores`, `consultar_lotes` y, desde H20, `buscar_politicas_inventario`.
+  `consultar_proveedores`, `consultar_lotes`, desde H20 `buscar_politicas_inventario` y,
+  desde H21, `evaluar_reglas_negocio`.
   Sus argumentos se validan con Pydantic (identificadores ≥ 1, `limite` 1–50 con 20 por defecto, periodos de como máximo 366 días,
   sin argumentos desconocidos).
 - `data.items` contiene una entrada por llamada, en orden:
@@ -894,3 +895,85 @@ Vuelve a fragmentar e indexar el texto guardado con el `EMBEDDING_PROVIDER` actu
 ejemplo, tras cambiar de proveedor o si la carga falló) y devuelve el documento actualizado. Es
 atómico: si el proveedor falla responde `503 indexing_unavailable` y el documento conserva sus
 fragmentos y estado anteriores. Reindexar una versión antigua no la vuelve vigente.
+
+### Motor de reglas (H21)
+
+Exigen sesión (`403 not_authenticated` sin ella); cualquier rol puede consultarlos. Son
+cálculos de solo lectura: no modifican existencias, lotes ni órdenes. Las reglas están
+descritas en `docs/architecture/reglas_negocio.md`.
+
+#### `GET /api/rules/`
+
+Catálogo de reglas, sin paginar:
+
+```json
+[
+  {
+    "codigo": "lote_vencido",
+    "nombre": "Lote vencido",
+    "descripcion": "Lote registrado con cantidad restante mayor que cero y fecha de caducidad anterior al día de referencia. …",
+    "criterio_severidad": "Siempre crítica.",
+    "entidad": "lote",
+    "filtra_ubicacion": true
+  }
+]
+```
+
+Códigos: `lote_vencido`, `existencia_bajo_minimo`, `orden_compra_atrasada`.
+
+#### `GET /api/rules/findings/`
+
+Evalúa las reglas y devuelve sus hallazgos de más a menos graves (`critica`, `alta`, `media`,
+`baja`).
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `regla` | código | Evalúa solo esa regla; por defecto, todas. |
+| `fecha_referencia` | `AAAA-MM-DD` | Día contra el que se comparan caducidades y fechas de entrega; por defecto, hoy. Los datos de AdventureWorks son de 2011–2014. |
+| `product_id` | entero ≥ 1 | Limita a un producto. |
+| `location_id` | entero ≥ 1 | Limita a una ubicación. Solo se evalúan las reglas con `filtra_ubicacion: true`; las demás se omiten y se explica en `notas`. |
+| `severidad` | `critica`, `alta`, `media`, `baja` | Devuelve solo los hallazgos de esa severidad (también en `resumen`). |
+| `page`, `page_size` | entero | Paginación estándar (máximo 100). |
+
+Respuesta `200`: la envoltura paginada con el contexto de la evaluación.
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "fecha_referencia": "2014-08-20",
+  "resumen": [
+    {"regla": "lote_vencido", "nombre": "Lote vencido", "hallazgos": 0, "error": null},
+    {"regla": "existencia_bajo_minimo", "nombre": "Existencia bajo mínimo", "hallazgos": 1, "error": null},
+    {"regla": "orden_compra_atrasada", "nombre": "Orden de compra atrasada", "hallazgos": 0, "error": null}
+  ],
+  "notas": [],
+  "results": [
+    {
+      "regla": "existencia_bajo_minimo",
+      "severidad": "critica",
+      "entidad": "producto",
+      "entidad_id": "853",
+      "product_id": 853,
+      "location_id": null,
+      "mensaje": "Women's Tights, M tiene 0 unidades en total, por debajo de su nivel de seguridad de 4.",
+      "datos": {
+        "producto": "Women's Tights, M",
+        "existencia_total": 0,
+        "nivel_seguridad": 4,
+        "faltante": 4,
+        "punto_reorden": 3
+      }
+    }
+  ]
+}
+```
+
+`entidad` es `lote`, `producto` o `linea_orden_compra` (`entidad_id` con el formato
+`<orden>-<línea>`). El contenido de `datos` depende de la regla. Si una regla falla, su
+`resumen` lleva `error` ("No fue posible evaluar la regla.") y `notas` lo menciona; las demás
+reglas se devuelven igual.
+
+Errores `400 validation_error`: código de regla o severidad desconocidos, fecha con otro
+formato o identificadores menores que 1.

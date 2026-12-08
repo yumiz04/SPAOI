@@ -21,6 +21,7 @@ REQUIRED_TOOLS = {
     "consultar_proveedores",
     "consultar_lotes",
     "buscar_politicas_inventario",
+    "evaluar_reglas_negocio",
 }
 
 
