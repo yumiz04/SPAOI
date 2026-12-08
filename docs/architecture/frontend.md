@@ -13,16 +13,18 @@ frontend/
 ├── vite.config.ts       # proxy /api y configuración de Vitest
 ├── src/
 │   ├── app/             # App (rutas), providers, queryClient, theme
-│   ├── components/      # compartidos: FullPageLoader, QueryStates, DataKindChip, PaginationBar, PeriodFields
+│   ├── components/      # compartidos: FullPageLoader, QueryStates, DataKindChip, PaginationBar, PeriodFields, chartGeometry
 │   ├── features/
 │   │   ├── assistant/   # chat, Markdown, historial de conversaciones
 │   │   ├── auth/        # api, AuthProvider, rutas protegidas, LoginForm
 │   │   ├── catalog/     # tabla de productos, filtros y detalle de producto
+│   │   ├── forecasts/   # pronósticos guardados y gráfica histórico + pronóstico (SVG)
 │   │   ├── inventory/   # existencias por ubicación, barras por producto, LocationSelect
 │   │   ├── layout/      # AppLayout, SideMenu, UserMenu
 │   │   ├── lots/        # lotes con caducidad próxima resaltada
 │   │   ├── movements/   # historial de movimientos por producto y periodo
 │   │   ├── purchases/   # órdenes de compra con estado
+│   │   ├── risks/       # evaluaciones de riesgo, explicación y parámetros de riesgo
 │   │   ├── sales/       # tendencia mensual (SVG) y ventas por producto
 │   │   └── suppliers/   # proveedores e indicadores de entrega
 │   ├── hooks/           # useDebouncedValue, useUrlFilters
@@ -71,9 +73,11 @@ Convenciones:
 | `/purchases` | Sesión | Órdenes de compra con estado; filtro por estado y proveedor (H13) |
 | `/suppliers` | Sesión | Proveedores con lead time declarado y real (H13) |
 | `/lots` | Sesión | Lotes con la caducidad próxima o vencida resaltada (H13) |
-| `/risks` | Sesión | Marcador «Próximamente» hasta su historia |
+| `/risks` | Sesión | Evaluaciones de riesgo con nivel, filtros y panel de explicación; administrador o encargado pueden evaluar (H25) |
+| `/forecasts` | Sesión | Pronósticos de demanda y gráfica de ventas mensuales con la estimación marcada como pronóstico (H25) |
 | `/assistant` | Sesión | Chat con el asistente, respuestas en Markdown e historial de conversaciones |
-| `/admin` | Sesión + rol `administrador` (o superusuario) | Administración, pendiente de H-futuras |
+| `/admin` | Sesión + rol `administrador` (o superusuario) | Administración: documentos RAG (H19) y parámetros de riesgo (H25) |
+| `/admin/risk-parameters` | Sesión + rol `administrador` (o superusuario) | Umbrales del riesgo de desabasto y su historial (H25) |
 | `*` | Público | 404 |
 
 - `ProtectedRoute` redirige a `/login` conservando el destino en `state.from`; tras el login
@@ -271,3 +275,38 @@ Desde H18 ambos recursos existen, así que el panel muestra el historial guardad
 
 **No incluye** la vista de riesgos (`/risks`), filtros en el dashboard ni gráficas.
 
+## Alcance de H25
+
+- **`/risks`** (`features/risks/RiskList.tsx`): última evaluación de cada producto y
+  ubicación de `GET /api/risks/`, de mayor a menor puntaje.
+  - Filtros por nivel, producto y ubicación en la URL.
+  - Cada nivel se muestra con texto, icono y color (`RiskLevelChip`), y la tabla está
+    etiquetada como Cálculo.
+  - «Ver explicación» abre un panel lateral (`RiskExplanation.tsx`) con: puntaje y nivel,
+    texto de la explicación, fecha de corte, variables (cobertura, tiempo de entrega y su
+    fuente, CV) con sus grados de pertenencia, reglas activadas con su porcentaje (marcando
+    las de la §8.4), datos faltantes y notas.
+  - Administrador o encargado ven «Evaluar riesgo ahora» (`POST /api/risks/evaluate/`) con el
+    resumen por nivel.
+- **`/forecasts`** (`features/forecasts/`): pronósticos de `GET /api/forecasts/`, con filtros
+  por producto y método, y el WAPE del método frente al ingenuo.
+  - La página advierte que son estimaciones exploratorias.
+  - `ForecastChart.tsx` dibuja en SVG las ventas mensuales (Histórico) y una columna con
+    textura y borde discontinuo para la demanda estimada del horizonte (Pronóstico). Incluye
+    leyenda, etiqueta «≈», marca de los meses usados, tooltips por columna y vista de tabla.
+  - El detalle muestra MAE, RMSE y WAPE en los meses reservados, un aviso si el ingenuo fue
+    mejor y las notas del cálculo.
+- **`/admin/risk-parameters`** (`features/risks/RiskThresholdsAdmin.tsx`, solo
+  administrador): formulario de cobertura crítica, cobertura baja y variabilidad alta con
+  las mismas validaciones que la API (`PUT /api/risks/config/`).
+  - Muestra si rigen los valores predeterminados, permite volver a ellos y lista el historial
+    de configuraciones.
+  - Aclara que los cambios se aplican en la próxima evaluación.
+- `components/chartGeometry.ts` reúne la escala y la forma de columna que ya usaba la
+  tendencia de ventas, ahora compartidas con la gráfica de pronóstico.
+
+Pruebas en `features/risks/RiskList.test.tsx`, `features/risks/RiskThresholdsAdmin.test.tsx`
+y `features/forecasts/ForecastView.test.tsx`.
+
+**No incluye** la generación de pronósticos desde la interfaz, la edición de reglas difusas
+ni la administración de usuarios.

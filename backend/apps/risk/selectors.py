@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from django.db.models import QuerySet
 
-from apps.risk.models import EvaluacionRiesgo
+from apps.risk.models import ConfiguracionRiesgo, EvaluacionRiesgo
 
 
 def latest_evaluations() -> QuerySet[EvaluacionRiesgo]:
@@ -45,3 +45,12 @@ def list_latest_evaluations(
     if location_id is not None:
         queryset = queryset.filter(location_id=location_id)
     return queryset.order_by("-score", "product_id", "location_id")
+
+
+def active_configuration() -> ConfiguracionRiesgo | None:
+    return ConfiguracionRiesgo.objects.filter(activo=True).first()
+
+
+def configuration_history(limit: int = 10) -> list[ConfiguracionRiesgo]:
+    """Últimas configuraciones de umbrales, de la más reciente a la más antigua."""
+    return list(ConfiguracionRiesgo.objects.order_by("-created_at", "-id")[:limit])

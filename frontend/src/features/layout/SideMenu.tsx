@@ -7,6 +7,7 @@ import ShoppingCartIcon from '@mui/icons-material/ShoppingCart'
 import LocalShippingIcon from '@mui/icons-material/LocalShipping'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import EventBusyIcon from '@mui/icons-material/EventBusy'
+import TrendingUpIcon from '@mui/icons-material/TrendingUp'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
 import Avatar from '@mui/material/Avatar'
@@ -38,6 +39,7 @@ export function SideMenu({ onNavigate }: SideMenuProps) {
     { label: 'Compras', path: '/purchases', icon: ShoppingCartIcon },
     { label: 'Proveedores', path: '/suppliers', icon: LocalShippingIcon },
     { label: 'Riesgos', path: '/risks', icon: WarningAmberIcon },
+    { label: 'Pronósticos', path: '/forecasts', icon: TrendingUpIcon },
     { label: 'Lotes', path: '/lots', icon: EventBusyIcon },
     { label: 'Asistente', path: '/assistant', icon: SmartToyIcon },
     ...(isAdmin

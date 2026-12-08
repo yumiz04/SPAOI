@@ -12,14 +12,21 @@ from apps.accounts.permissions import HasRole
 from apps.accounts.roles import ADMINISTRADOR, ENCARGADO
 from apps.catalog.selectors import products_by_ids
 from apps.inventory.selectors import locations_by_ids
-from apps.risk.selectors import list_latest_evaluations
+from apps.risk.fuzzy import COVERAGE_MAX, CV_MAX, Thresholds
+from apps.risk.selectors import (
+    active_configuration,
+    configuration_history,
+    list_latest_evaluations,
+)
 from apps.risk.serializers import (
     RiskEvaluateRequestSerializer,
     RiskEvaluateResponseSerializer,
     RiskEvaluationSerializer,
     RiskQuerySerializer,
+    RiskThresholdsResponseSerializer,
+    RiskThresholdsUpdateSerializer,
 )
-from apps.risk.services import evaluate_risk
+from apps.risk.services import active_thresholds, evaluate_risk, update_thresholds
 
 
 class RiskListView(generics.ListAPIView):
@@ -83,3 +90,57 @@ class RiskEvaluateView(APIView):
         report = evaluate_risk(**data)
         body = RiskEvaluateResponseSerializer(report, context={"limit": limit}).data
         return Response(body, status=status.HTTP_201_CREATED if report.persistido else 200)
+
+
+def _thresholds_body() -> dict:
+    active = active_configuration()
+    payload = {
+        "source": "configuracion" if active else "predeterminado",
+        "thresholds": active_thresholds(),
+        "active": active,
+        "defaults": Thresholds(),
+        "limits": {"coverage_max_days": COVERAGE_MAX, "variability_max": CV_MAX},
+        "history": configuration_history(),
+    }
+    return RiskThresholdsResponseSerializer(payload).data
+
+
+class RiskThresholdsView(APIView):
+    """Umbrales del motor difuso: cualquier rol los consulta, solo administración los cambia."""
+
+    allowed_roles = (ADMINISTRADOR,)
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), HasRole()]
+
+    @extend_schema(
+        responses=RiskThresholdsResponseSerializer,
+        description=(
+            "Umbrales vigentes del riesgo de desabasto (configuración activa o, si no hay, "
+            "los predeterminados), límites admitidos y las últimas 10 configuraciones."
+        ),
+    )
+    def get(self, request):
+        return Response(_thresholds_body())
+
+    @extend_schema(
+        request=RiskThresholdsUpdateSerializer,
+        responses=RiskThresholdsResponseSerializer,
+        description=(
+            "Activa una nueva configuración de umbrales y deja la anterior inactiva en el "
+            "historial. No recalcula las evaluaciones guardadas: se aplica en la próxima "
+            "evaluación. Requiere rol administrador y token CSRF."
+        ),
+    )
+    def put(self, request):
+        params = RiskThresholdsUpdateSerializer(data=request.data)
+        params.is_valid(raise_exception=True)
+        data = params.validated_data
+        update_thresholds(
+            cobertura_critica=data["coverage_critical_days"],
+            cobertura_baja=data["coverage_low_days"],
+            variabilidad_alta=data["high_variability"],
+        )
+        return Response(_thresholds_body())
