@@ -331,6 +331,29 @@ Parámetros de consulta (todos opcionales):
 - Errores: `400 validation_error` si `product_id`, `location_id`, `page` o `page_size` no son
   válidos; `403 not_authenticated` sin sesión.
 
+### `GET /api/locations/`
+
+Ubicaciones de inventario de `production.location`, ordenadas por nombre. Exige sesión;
+usa el envelope paginado estándar (`page`, `page_size`). Son 14 ubicaciones, así que
+`page_size=100` las trae todas. Alimenta el filtro `location_id` de `/api/inventory/` en la
+vista web de inventario (H12).
+
+```json
+{
+  "count": 14,
+  "next": null,
+  "previous": null,
+  "results": [
+    {"id": 30, "name": "Debur and Polish"},
+    {"id": 60, "name": "Final Assembly"},
+    {"id": 7, "name": "Finished Goods Storage"}
+  ]
+}
+```
+
+Errores: `400 validation_error` si `page` o `page_size` no son válidos; `403
+not_authenticated` sin sesión.
+
 ### `GET /api/movements/`
 
 Movimientos de inventario de un producto en un periodo. Exige sesión. Lee

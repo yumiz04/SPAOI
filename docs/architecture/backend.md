@@ -293,3 +293,10 @@ parámetro de despliegue (`EXPIRY_ALERT_DAYS`), no una tabla de configuración; 
 **No incluye** la interfaz de lotes y caducidades (H12/H13), las alertas de desabasto,
 stock bajo o exceso (H21), el envío de notificaciones ni tareas periódicas internas (se
 ejecuta el comando desde un programador externo), ni el despliegue (H30).
+
+## Alcance de H12 (backend)
+
+H12 es una historia de interfaz; en el backend sólo añade `GET /api/locations/` (selector
+`list_locations`, vista `LocationListView` con `LocationRefSerializer`) para que la vista web
+pueda filtrar existencias por ubicación. Es de solo lectura sobre `production.location`, con
+paginación estándar y pruebas en `apps/inventory/tests/test_locations_api.py`.

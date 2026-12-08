@@ -13,14 +13,17 @@ frontend/
 ├── vite.config.ts       # proxy /api y configuración de Vitest
 ├── src/
 │   ├── app/             # App (rutas), providers, queryClient, theme
-│   ├── components/      # componentes compartidos (FullPageLoader)
+│   ├── components/      # compartidos: FullPageLoader, QueryStates, DataKindChip, PaginationBar
 │   ├── features/
 │   │   ├── assistant/   # chat, Markdown, historial de conversaciones
 │   │   ├── auth/        # api, AuthProvider, rutas protegidas, LoginForm
+│   │   ├── catalog/     # tabla de productos, filtros y detalle de producto
+│   │   ├── inventory/   # existencias por ubicación y barras por producto
 │   │   └── layout/      # AppLayout, SideMenu, UserMenu
-│   ├── pages/           # páginas delgadas (login, dashboard, 404, ...)
-│   ├── services/        # apiClient y su prueba
-│   └── test/            # MSW, renderApp y setup de Vitest
+│   ├── hooks/           # useDebouncedValue, useUrlFilters
+│   ├── pages/           # páginas delgadas (login, dashboard, productos, inventario, 404, ...)
+│   ├── services/        # apiClient, formatos, paginación y tipos comunes
+│   └── test/            # MSW, renderApp, sesión simulada, fixtures y setup de Vitest
 ├── Dockerfile · .dockerignore
 ```
 
@@ -55,7 +58,10 @@ Convenciones:
 |---|---|---|
 | `/login` | Sólo anónimos | Formulario de inicio de sesión |
 | `/dashboard` | Sesión | Página inicial; las métricas llegan en H12–H14 |
-| `/products`, `/inventory`, `/movements`, `/sales`, `/purchases`, `/suppliers`, `/risks`, `/lots` | Sesión | Marcadores «Próximamente» hasta su historia |
+| `/products` | Sesión | Tabla paginada de productos con búsqueda y filtros por categoría y subcategoría (H12) |
+| `/products/:productId` | Sesión | Ficha del producto y existencias por ubicación en barras (H12) |
+| `/inventory` | Sesión | Existencias por ubicación, con selector de ubicación (H12) |
+| `/movements`, `/sales`, `/purchases`, `/suppliers`, `/risks`, `/lots` | Sesión | Marcadores «Próximamente» hasta su historia |
 | `/assistant` | Sesión | Chat con el asistente, respuestas en Markdown e historial de conversaciones |
 | `/admin` | Sesión + rol `administrador` (o superusuario) | Administración, pendiente de H-futuras |
 | `*` | Público | 404 |
@@ -65,6 +71,27 @@ Convenciones:
 - `RequireRole` es una guarda de interfaz: **el backend siempre vuelve a validar permisos**.
 - El menú lateral sigue las vistas de la especificación §11.1 y muestra el usuario y su rol;
   «Administración» sólo aparece para administradores.
+
+## Vistas de datos (H12)
+
+- **Estados:** cada sección con datos usa `LoadingState`, `ErrorState` (mensaje del envelope,
+  sin trazas, con «Reintentar») y `EmptyState`. Si falla una parte (existencias del
+  producto, ubicaciones), el resto de la vista se sigue mostrando.
+- **Tipo de dato:** `DataKindChip` etiqueta los valores como **Histórico** (dato de
+  AdventureWorks), **Cálculo** (por ejemplo, el total de unidades del producto) o
+  **Pronóstico** (§11.2).
+- **Filtros en la URL:** búsqueda, categoría, subcategoría, ubicación, página y tamaño viven
+  en la query string (`useUrlFilters`), así que se conservan al recargar y al volver desde el
+  detalle. Cualquier cambio de filtro vuelve a la página 1. La búsqueda se escribe en la URL
+  en cada tecla y la petición espera 300 ms (`useDebouncedValue`).
+- **Paginación en el servidor:** `PaginationBar` traduce la página 1-based de la API a
+  `TablePagination` (10, 20, 50 o 100 filas; 20 por defecto). Las respuestas anteriores se
+  mantienen en pantalla mientras llega la siguiente (`keepPreviousData`).
+- **Existencias:** un producto sin filas en `productinventory` muestra «sin existencias
+  registradas», que no equivale a stock cero; las filas con 0 unidades sí se muestran. Las
+  barras son proporcionales a la ubicación con más unidades del producto.
+- **Ubicaciones:** el selector se alimenta de `GET /api/locations/`; sin selección se listan
+  todas las existencias con su ubicación.
 
 ## Proxy y entornos
 
@@ -106,6 +133,19 @@ Casos cubiertos (H16):
 - error `agent_unavailable` con el texto conservado para reintentar;
 - historial desde `/api/agent/conversations/`, carga del detalle y error con reintento;
 - «Nueva» limpia el hilo activo.
+
+Casos cubiertos (H12):
+
+- tabla de productos con enlaces al detalle, categoría, estado de catálogo y etiqueta
+  «Histórico»;
+- estados de carga, vacío y error con reintento en productos, detalle e inventario;
+- búsqueda con debounce que vuelve a la página 1; filtros de categoría y subcategoría
+  dependientes; paginación en el servidor;
+- detalle con barras proporcionales, total marcado como «Cálculo», producto inexistente
+  (404), identificador no numérico y «sin existencias registradas»;
+- volver a la tabla conservando búsqueda y categoría;
+- inventario de todas las ubicaciones (incluidas las filas con 0), filtro por ubicación desde
+  el selector o la URL, ubicación sin existencias y fallo del listado de ubicaciones.
 
 ## Comandos
 
