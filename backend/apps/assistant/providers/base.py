@@ -15,7 +15,12 @@ from langchain_core.messages import BaseMessage
 
 
 class LLMProvider(Protocol):
-    """Contrato que cumple todo proveedor LLM."""
+    """Contrato que cumple todo proveedor LLM.
+
+    Los proveedores de LangChain exponen además ``chat_model``; con él, el
+    agente puede usar herramientas. Un proveedor sin ``chat_model`` sólo
+    responde texto.
+    """
 
     name: str
     model: str

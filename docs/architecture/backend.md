@@ -308,3 +308,28 @@ H13 es una historia de interfaz; en el backend sólo añade `GET /api/sales/tren
 pedidos por mes con los mismos parámetros que `/api/sales/`, sin importes por la mezcla de
 monedas. Pruebas en `apps/sales/tests/test_sales_trend_api.py`, que contrastan cada mes con
 `/api/sales/`.
+
+## Alcance de H17
+
+Añade las herramientas de consulta operativa del agente en `apps/assistant/tools/`:
+
+- `schemas.py`: argumentos Pydantic por herramienta (`extra="forbid"`, identificadores ≥ 1,
+  `limite` 1–50, periodos de como máximo 366 días con las mismas reglas que la API).
+- `operational.py`: una función por herramienta que llama a los **selectores** de catálogo,
+  inventario, ventas, compras, proveedores y lotes y reutiliza los serializers de la API.
+- `result.py`: envelope común `{ok, data, filtros, fuente, error}`; `data` incluye `total`,
+  `mostrados`, `truncado`, `resultados` y `notas` (dato histórico frente a cálculo, aviso de
+  lista vacía o recortada).
+- `registry.py`: `run_tool` valida, ejecuta, mide la duración y convierte cualquier fallo en
+  un resultado sin trazas; `build_tools()` las expone a LangChain con su esquema.
+
+`AgentService` usa un único agente LangGraph (`langchain.agents.create_agent`) con esas
+herramientas y un límite de 12 pasos. Un proveedor sin `chat_model` sigue respondiendo sólo
+texto. El proveedor `fake` acepta las herramientas pero nunca las llama; las pruebas del
+agente usan `tests/fakes.py::ScriptedChatModel`, que reproduce llamadas a herramientas sin
+API real. `tests/test_tools_architecture.py` analiza el código de las herramientas y falla si
+importan `django.db`, modelos o drivers SQL, usan `.objects`, `.raw()`, `.extra()`, cursores o
+contienen sentencias SQL.
+
+**No incluye** la persistencia de conversaciones ni la auditoría de llamadas (H18), RAG
+(H19–H20), riesgo (H22) ni pronósticos.

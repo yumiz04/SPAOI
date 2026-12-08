@@ -712,10 +712,43 @@ Respuesta `200`:
 
 - El proveedor se elige con `LLM_PROVIDER` (`gemini`, `ollama`, `openrouter` o `fake`).
   `fake` es determinista y no consume cuota; las pruebas automáticas siempre lo usan.
-- **H15 no persiste conversaciones ni ejecuta herramientas**: `tools_used` y `sources` van
-  vacíos y `data.items` no contiene resultados. La persistencia y la auditoría llegan en
-  H18; las herramientas de consulta, en H17. Por eso `conversation_id` se conserva tal cual
-  pero todavía no recupera historial.
+- **Herramientas (H17).** El agente consulta datos sólo con herramientas de lectura que
+  llaman a los selectores de dominio (nunca SQL): `buscar_productos`, `consultar_existencias`,
+  `consultar_movimientos`, `consultar_ventas`, `consultar_ordenes_compra`,
+  `consultar_proveedores` y `consultar_lotes`. Sus argumentos se validan con Pydantic
+  (identificadores ≥ 1, `limite` 1–50 con 20 por defecto, periodos de como máximo 366 días,
+  sin argumentos desconocidos).
+- `data.items` contiene una entrada por llamada, en orden:
+
+  ```json
+  {
+    "herramienta": "consultar_existencias",
+    "ok": true,
+    "data": {
+      "total": 2,
+      "mostrados": 2,
+      "truncado": false,
+      "resultados": [{"product": {"id": 776, "...": "..."}, "quantity": 78, "...": "..."}],
+      "notas": ["Cantidades: dato histórico de production.productinventory ...",
+                "total_unidades es un cálculo: suma de las cantidades por ubicación."],
+      "total_unidades": 194
+    },
+    "filtros": {"producto_id": 776, "limite": 20},
+    "fuente": "AdventureWorks · production.productinventory",
+    "error": null
+  }
+  ```
+
+  `resultados` usa el mismo formato que el endpoint REST equivalente. `notas` separa dato
+  histórico de cálculo. Si faltan datos indispensables o no son válidos, `ok` es `false`,
+  `data` es `null` y `error` empieza por «Faltan datos indispensables…»: el agente debe pedir
+  aclaración. Si la consulta falla, `error` es un mensaje genérico, sin trazas. Una consulta
+  sin resultados es `ok: true` con `total: 0`.
+- `tools_used` lista las herramientas llamadas (sin repetir) y `sources` las fuentes de las
+  llamadas correctas. Si el agente supera 12 pasos sin responder, se devuelve `503
+  agent_unavailable`.
+- **Aún no se persisten conversaciones** (H18): `conversation_id` se conserva tal cual pero
+  no recupera historial.
 - Errores: `400 validation_error` (mensaje vacío, demasiado largo o `conversation_id`
   inválido), `403 not_authenticated` o `csrf_failed`, y `503 agent_unavailable` si el
   proveedor no está configurado o falla. El detalle interno del fallo nunca se expone.

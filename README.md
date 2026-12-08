@@ -19,7 +19,8 @@ movimientos, ventas, compras, proveedores y lotes con caducidades y alertas. H12
 vistas web de productos (tabla paginada con búsqueda y filtros, detalle con existencias por
 ubicación en barras) e inventario por ubicación. H13 completada: vistas web de movimientos,
 ventas con gráfica de tendencia mensual, compras, proveedores y lotes con la caducidad
-próxima resaltada. El prototipo
+próxima resaltada. H17 completada: el agente consulta datos reales con siete herramientas
+de solo lectura sobre los selectores de dominio, con argumentos validados por Pydantic. El prototipo
 anterior queda archivado en el tag `legacy-v0`.
 
 ## Stack
@@ -123,7 +124,8 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   alertas se generan con `generate_expiry_alerts`.
 - Agente: `POST /api/agent/chat/` requiere sesión y CSRF. `LLM_PROVIDER` elige
   `gemini`, `ollama`, `openrouter` o `fake`; por defecto `fake`, que responde sin claves ni
-  cuota. Las herramientas y el historial llegan en H17/H18.
+  cuota. Con un proveedor real el agente usa las herramientas de consulta (H17); el historial
+  llega en H18.
 
 ### Frontend
 
