@@ -154,6 +154,136 @@ origen. En producción, frontend y API se sirven bajo el mismo dominio mediante 
 
 ## Endpoints de dominio
 
+### `GET /api/products/`
+
+Lista paginada del catálogo histórico de AdventureWorks (`production.product`). Exige
+sesión. Devuelve los 504 productos, incluidos los que ya salieron de catálogo: cada fila
+lo indica con `is_discontinued` y `sell_end_date`, no se ocultan datos.
+
+Parámetros de consulta:
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `search` | string, máx. 100 | Busca en `name` y `product_number` sin distinguir mayúsculas. |
+| `category_id` | entero ≥ 1 | Filtra por categoría comercial (`production.productcategory`). |
+| `subcategory_id` | entero ≥ 1 | Filtra por subcategoría; si se envía junto con `category_id`, ambos filtros se aplican. |
+| `page` | entero ≥ 1 | Página solicitada. Una página inválida responde `400`. |
+| `page_size` | entero 1–100 | Tamaño de página; por defecto 20 y nunca superior a 100. |
+
+```json
+{
+  "count": 504,
+  "next": "http://localhost:8000/api/products/?page=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 776,
+      "product_number": "BK-M82B-42",
+      "name": "Mountain-100 Black, 42",
+      "color": "Black",
+      "size": "42",
+      "list_price": "3374.9900",
+      "category": {"id": 1, "name": "Bikes"},
+      "subcategory": {"id": 1, "name": "Mountain Bikes"},
+      "is_discontinued": true,
+      "sell_end_date": "2012-05-29T00:00:00Z"
+    }
+  ]
+}
+```
+
+`category` y `subcategory` son `null` cuando el producto no tiene clasificación (por
+ejemplo, el producto 1 «Adjustable Race»). `list_price` es cadena decimal.
+
+Errores: `400 validation_error` si `page`, `page_size`, `category_id` o `subcategory_id`
+no son válidos; `403 not_authenticated` sin sesión. Un `category_id` inexistente devuelve
+una lista vacía, no un `404`.
+
+### `GET /api/products/{id}/`
+
+Detalle de un producto con su categoría, su subcategoría y las unidades de talla y peso.
+Exige sesión. Los campos de lista se amplían con:
+
+| Campo | Descripción |
+|---|---|
+| `make_flag` · `finished_goods_flag` | Indicadores de fabricación y producto terminado. |
+| `standard_cost` | Costo estándar como cadena decimal. |
+| `safety_stock_level` · `reorder_point` | Umbrales definidos en AdventureWorks. |
+| `weight` | Peso como cadena decimal; `weight_unit_measure` da su unidad. |
+| `size_unit_measure` · `weight_unit_measure` | `{code, name}` o `null`; el código pierde el relleno de `character(3)`. |
+| `days_to_manufacture` | Días de fabricación. |
+| `product_line` · `product_class` · `style` | Códigos de clasificación sin espacios sobrantes. |
+| `sell_start_date` · `sell_end_date` · `discontinued_date` | Vigencia comercial; no se infiere ninguna fecha. |
+| `modified_date` | Última modificación en AdventureWorks. |
+
+```json
+{
+  "id": 776,
+  "product_number": "BK-M82B-42",
+  "name": "Mountain-100 Black, 42",
+  "color": "Black",
+  "size": "42",
+  "list_price": "3374.9900",
+  "category": {"id": 1, "name": "Bikes"},
+  "subcategory": {
+    "id": 1,
+    "name": "Mountain Bikes",
+    "category": {"id": 1, "name": "Bikes"}
+  },
+  "is_discontinued": true,
+  "sell_end_date": "2012-05-29T00:00:00Z",
+  "make_flag": true,
+  "finished_goods_flag": true,
+  "standard_cost": "1898.0944",
+  "safety_stock_level": 100,
+  "reorder_point": 75,
+  "weight": "20.77",
+  "size_unit_measure": {"code": "CM", "name": "Centimeter"},
+  "weight_unit_measure": {"code": "LB", "name": "US pound"},
+  "days_to_manufacture": 4,
+  "product_line": "M",
+  "product_class": "H",
+  "style": "U",
+  "sell_start_date": "2011-05-31T00:00:00Z",
+  "discontinued_date": null,
+  "modified_date": "2014-02-08T10:01:36.827000Z"
+}
+```
+
+AdventureWorks no guarda una unidad de venta por producto, solo la unidad de la talla y la
+del peso; el contrato no inventa ninguna otra. La consulta de referencia es
+`database/scripts/referencia/12_catalogo_productos.sql` y las pruebas comparan el detalle
+con su resultado.
+
+Errores: `403 not_authenticated` sin sesión; `404 not_found` si el producto no existe.
+
+### `GET /api/categories/`
+
+Categorías comerciales con sus subcategorías, ordenadas por nombre. Exige sesión; usa el
+mismo envelope paginado que las listas (`page`, `page_size`). El filtro `category_id` de
+`/api/products/` consume estos identificadores.
+
+```json
+{
+  "count": 4,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "name": "Bikes",
+      "subcategories": [
+        {"id": 1, "name": "Mountain Bikes"},
+        {"id": 2, "name": "Road Bikes"},
+        {"id": 3, "name": "Touring Bikes"}
+      ]
+    }
+  ]
+}
+```
+
+Errores: `403 not_authenticated` sin sesión.
+
 ### `POST /api/agent/chat/`
 
 Exige sesión y token CSRF. Envía un mensaje al agente conversacional y devuelve su
@@ -196,8 +326,8 @@ Respuesta `200`:
   inválido), `403 not_authenticated` o `csrf_failed`, y `503 agent_unavailable` si el
   proveedor no está configurado o falla. El detalle interno del fallo nunca se expone.
 
-Se documentarán aquí al implementarse: productos, existencias, movimientos, riesgo,
-pronóstico, proveedores, documentos e historial de conversaciones (H05–H28).
+Se documentarán aquí al implementarse: existencias, movimientos, riesgo, pronóstico,
+proveedores, documentos e historial de conversaciones (H09–H28).
 
 ### `GET /api/agent/conversations/`
 

@@ -50,6 +50,9 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./backend:/app
+      # Consultas de referencia de `database/scripts/referencia`, que las pruebas
+      # de selectores ejecutan para contrastar resultados (H08–H10).
+      - ./database/scripts/referencia:/referencia:ro
     depends_on:
       db:
         condition: service_healthy

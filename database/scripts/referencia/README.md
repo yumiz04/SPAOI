@@ -5,6 +5,9 @@ caso de uso de `docs/Especificacion_Sistema_Inteligente_Inventarios.md` §2.2. S
 verdad de referencia para las pruebas de los selectores (H08–H10) y de las herramientas del
 agente (H17): si el selector devuelve otra cosa que esta consulta, el selector está mal.
 
+La consulta `12_catalogo_productos.sql` no corresponde a un caso de uso del agente: es la
+referencia de la ficha de catálogo que expone `GET /api/products/{id}/` (H08).
+
 ## Cómo ejecutarlas
 
 Con el stack levantado:
@@ -42,6 +45,7 @@ Si el dump cambia, hay que actualizar esta tabla y los comentarios de los `.sql`
 | 9 | `09_lotes_proximos_caducar.sql` | — | Pendiente de H05: no hay caducidades en AdventureWorks |
 | 10 | `10_explicacion_riesgo.sql` | `producto_id=870` | 1 fila: stock 252, 1 189 vendidas en 91 días, cobertura 19.3 días, lead time mínimo 45 |
 | 11 | `11_sin_existencias_antes_de_compra.sql` | cobertura <= lead promedio | 12 filas; primera: producto 876 «Hitch Rack - 4-Bike» con cobertura 0 y lead 45 días |
+| 12 | `12_catalogo_productos.sql` | `producto_id=776` | 1 fila: Bikes / Mountain Bikes, talla 42 en Centimeter, peso 20.77 en US pound, fuera de catálogo (sellenddate 2012-05-29) |
 
 ## Hallazgos que las consultas documentan
 
