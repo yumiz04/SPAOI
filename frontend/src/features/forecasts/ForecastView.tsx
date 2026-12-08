@@ -32,6 +32,8 @@ import {
 } from './api'
 import { ForecastChart } from './ForecastChart'
 
+const NOWRAP = { whiteSpace: 'nowrap' } as const
+
 function parseMethod(value: string | null): ForecastMethod | null {
   return value && value in METHOD_LABELS ? (value as ForecastMethod) : null
 }
@@ -238,19 +240,22 @@ export function ForecastView() {
                         {forecast.product?.name ?? 'No disponible en el catálogo'}
                       </TableCell>
                       <TableCell>{methodText(forecast)}</TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" sx={NOWRAP}>
                         ≈{formatDecimal(forecast.estimated_demand, 1)}
                       </TableCell>
-                      <TableCell align="right">{formatInteger(forecast.horizon_days)} días</TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" sx={NOWRAP}>
+                        {formatInteger(forecast.horizon_days)} días
+                      </TableCell>
+                      <TableCell align="right" sx={NOWRAP}>
                         {forecast.evaluation
                           ? `${wape(forecast.evaluation.method)} / ${wape(forecast.evaluation.naive)}`
                           : 'Sin evaluación'}
                       </TableCell>
-                      <TableCell>{formatDate(forecast.cutoff_date)}</TableCell>
+                      <TableCell sx={NOWRAP}>{formatDate(forecast.cutoff_date)}</TableCell>
                       <TableCell>
                         <Button
                           size="small"
+                          sx={NOWRAP}
                           onClick={() => update({ selected: forecast.id }, { resetPage: false })}
                           aria-label={`Ver gráfica de ${forecast.product?.name ?? 'producto'} (${methodText(forecast)})`}
                         >

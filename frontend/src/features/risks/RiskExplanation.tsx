@@ -57,11 +57,28 @@ const FUZZY_VARIABLES: {
   },
 ]
 
-function Memberships({ degrees }: { degrees: Record<string, number> | undefined }) {
+/** Orden de los términos de cada variable (jsonb no conserva el orden de las claves). */
+const TERM_ORDER: Record<string, string[]> = {
+  cobertura: ['baja', 'media', 'alta'],
+  tiempo_entrega: ['corto', 'medio', 'largo'],
+  variabilidad: ['baja', 'media', 'alta'],
+}
+
+function Memberships({
+  variable,
+  degrees,
+}: {
+  variable: string
+  degrees: Record<string, number> | undefined
+}) {
   if (!degrees) {
     return <>—</>
   }
-  const entries = Object.entries(degrees).filter(([, degree]) => degree > 0)
+  const order = TERM_ORDER[variable] ?? []
+  const rank = (term: string) => (order.includes(term) ? order.indexOf(term) : order.length)
+  const entries = Object.entries(degrees)
+    .filter(([, degree]) => degree > 0)
+    .sort(([a], [b]) => rank(a) - rank(b))
   return (
     <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
       {entries.map(([term, degree]) => (
@@ -152,7 +169,7 @@ export function RiskExplanation({ evaluation }: RiskExplanationProps) {
                   {item.value(variables)}
                 </TableCell>
                 <TableCell>
-                  <Memberships degrees={evaluation.memberships[item.key]} />
+                  <Memberships variable={item.key} degrees={evaluation.memberships[item.key]} />
                 </TableCell>
               </TableRow>
             ))}

@@ -51,40 +51,36 @@ function coverageText(evaluation: RiskEvaluation): string {
   return days === null || days === undefined ? '—' : `${formatDecimal(String(days), 1)} días`
 }
 
-function EvaluateButton() {
+function EvaluateResult({ evaluate }: { evaluate: ReturnType<typeof useEvaluateRisks> }) {
+  if (evaluate.isSuccess) {
+    const { data } = evaluate
+    return (
+      <Alert severity="success">
+        Se evaluaron {formatInteger(data.evaluated)} productos y ubicaciones con ventas hasta el{' '}
+        {formatDate(data.reference_date)}: {data.by_level.alto} alto, {data.by_level.medio} medio
+        y {data.by_level.bajo} bajo. {formatInteger(data.not_evaluated)} no se evaluaron por datos
+        insuficientes.
+      </Alert>
+    )
+  }
+  if (evaluate.isError) {
+    return (
+      <Alert severity="error">
+        {evaluate.error instanceof ApiError
+          ? evaluate.error.message
+          : 'No se pudo evaluar el riesgo. Intenta de nuevo.'}
+      </Alert>
+    )
+  }
+  return null
+}
+
+function useEvaluateRisks() {
   const queryClient = useQueryClient()
-  const evaluate = useMutation({
+  return useMutation({
     mutationFn: evaluateRisks,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: riskKeys.all }),
   })
-
-  return (
-    <Stack spacing={1} sx={{ alignItems: { sm: 'flex-end' } }}>
-      <Button
-        variant="contained"
-        startIcon={<PlayArrowIcon />}
-        onClick={() => evaluate.mutate()}
-        disabled={evaluate.isPending}
-      >
-        {evaluate.isPending ? 'Evaluando…' : 'Evaluar riesgo ahora'}
-      </Button>
-      {evaluate.isSuccess ? (
-        <Alert severity="success">
-          Se evaluaron {formatInteger(evaluate.data.evaluated)} productos y ubicaciones con
-          ventas hasta el {formatDate(evaluate.data.reference_date)}: {evaluate.data.by_level.alto}{' '}
-          alto, {evaluate.data.by_level.medio} medio y {evaluate.data.by_level.bajo} bajo.{' '}
-          {formatInteger(evaluate.data.not_evaluated)} no se evaluaron por datos insuficientes.
-        </Alert>
-      ) : null}
-      {evaluate.isError ? (
-        <Alert severity="error">
-          {evaluate.error instanceof ApiError
-            ? evaluate.error.message
-            : 'No se pudo evaluar el riesgo. Intenta de nuevo.'}
-        </Alert>
-      ) : null}
-    </Stack>
-  )
 }
 
 /** Última evaluación de riesgo de cada producto y ubicación, con su explicación. */
@@ -102,6 +98,7 @@ export function RiskList() {
     pageSize: normalizePageSize(parsePositiveInt(params.get('page_size'))),
   }
   const selectedId = parsePositiveInt(params.get('selected'))
+  const evaluate = useEvaluateRisks()
 
   const risks = useQuery({
     queryKey: riskKeys.list(filters),
@@ -124,7 +121,7 @@ export function RiskList() {
           spacing={2}
           sx={{ justifyContent: 'space-between' }}
         >
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ flexWrap: 'wrap' }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
             <TextField
               select
               label="Nivel"
@@ -151,8 +148,23 @@ export function RiskList() {
               onChange={(locationId) => update({ location: locationId, selected: null })}
             />
           </Stack>
-          {canEvaluate ? <EvaluateButton /> : null}
+          {canEvaluate ? (
+            <Button
+              variant="contained"
+              startIcon={<PlayArrowIcon />}
+              onClick={() => evaluate.mutate()}
+              disabled={evaluate.isPending}
+              sx={{ whiteSpace: 'nowrap', flexShrink: 0, alignSelf: 'flex-start' }}
+            >
+              {evaluate.isPending ? 'Evaluando…' : 'Evaluar riesgo ahora'}
+            </Button>
+          ) : null}
         </Stack>
+        {canEvaluate ? (
+          <Box sx={{ mt: evaluate.isIdle || evaluate.isPending ? 0 : 2 }}>
+            <EvaluateResult evaluate={evaluate} />
+          </Box>
+        ) : null}
       </Paper>
 
       {risks.isPending ? (
@@ -208,10 +220,13 @@ export function RiskList() {
                     </TableCell>
                     <TableCell align="right">{formatDecimal(evaluation.score, 1)}</TableCell>
                     <TableCell align="right">{coverageText(evaluation)}</TableCell>
-                    <TableCell>{formatDate(evaluation.evaluated_at)}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {formatDate(evaluation.evaluated_at)}
+                    </TableCell>
                     <TableCell>
                       <Button
                         size="small"
+                        sx={{ whiteSpace: 'nowrap' }}
                         onClick={() => select(evaluation.id)}
                         aria-label={`Ver explicación de ${evaluation.product?.name ?? 'producto'} en ${evaluation.location?.name ?? 'ubicación'}`}
                       >
