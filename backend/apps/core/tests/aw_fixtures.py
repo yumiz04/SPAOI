@@ -24,6 +24,9 @@ from apps.catalog.models import (
     UnitMeasure,
 )
 from apps.inventory.models import Location, ProductInventory, TransactionHistory
+from apps.purchasing.models import PurchaseOrderDetail, PurchaseOrderHeader, ShipMethod
+from apps.sales.models import SalesOrderDetail, SalesOrderHeader
+from apps.suppliers.models import ProductVendor, Vendor
 
 AW_SCHEMA = "production"
 MODIFIED = datetime(2014, 2, 8, 10, 1, 36, 827000, tzinfo=UTC)
@@ -39,6 +42,13 @@ AW_MODELS = (
     Location,
     ProductInventory,
     TransactionHistory,
+    ShipMethod,
+    Vendor,
+    ProductVendor,
+    PurchaseOrderHeader,
+    PurchaseOrderDetail,
+    SalesOrderHeader,
+    SalesOrderDetail,
 )
 
 # Las 14 ubicaciones reales de production.location.
@@ -191,22 +201,282 @@ MOVEMENTS = [
     (212385, "2014-06-30", 75104, 1),
 ]
 
+# --- Compras y proveedores ------------------------------------------------
+
+# Los 5 métodos de envío reales de purchasing.shipmethod.
+SHIP_METHODS = [
+    (1, "XRQ - TRUCK GROUND", "3.95", "0.99"),
+    (2, "ZY - EXPRESS", "9.95", "1.99"),
+    (3, "OVERSEAS - DELUXE", "29.95", "2.99"),
+    (4, "OVERNIGHT J-FAST", "21.95", "1.29"),
+    (5, "CARGO TRANSPORT 5", "8.99", "1.49"),
+]
+
+# Proveedores reales (purchasing.vendor). 1502 no tiene enlaces de producto y
+# 1614 está inactivo: sirven para probar las métricas nulas y el filtro.
+# (id, cuenta, nombre, crédito, preferente, activo, url)
+VENDORS = [
+    (1502, "CYCLING0001", "Cycling Master", 1, True, True, None),
+    (1546, "GREENLA0001", "Green Lake Bike Company", 1, True, True, None),
+    (1580, "LITWARE0001", "Litware, Inc.", 1, True, True, "www.litwareinc.com/"),
+    (1594, "FITNESS0001", "Fitness Association", 1, True, True, None),
+    (1614, "RELIANCE0001", "Reliance Fitness, Inc.", 2, False, False, None),
+]
+
+# (producto, proveedor, lead declarado, precio, último costo, última recepción,
+#  mínimo, máximo, en pedido, unidad)
+PRODUCT_VENDORS = [
+    (870, 1546, 45, "1.87", "1.87", "2013-12-09", 500, 2500, 1500, "EA"),
+    (9001, 1546, 45, "5.00", "5.00", None, 10, 100, 0, "EA"),
+    (9002, 1546, 45, "5.00", "5.00", None, 10, 100, 0, "EA"),
+    (1, 1580, 17, "47.87", "50.2635", "2011-08-29", 1, 5, 3, "CS"),
+    (853, 1594, 60, "32.35", "30.94", "2014-05-14", 500, 8000, 750, "EA"),
+    (9003, 1594, 45, "5.00", "5.00", None, 10, 100, 0, "EA"),
+    (9004, 1614, 19, "45.31", "47.5755", "2011-08-28", 1, 5, None, "CTN"),
+    (9005, 1614, 19, "45.31", "47.5755", "2011-08-28", 1, 5, None, "CTN"),
+    (9006, 1614, 19, "45.31", "47.5755", "2011-08-28", 1, 5, None, "CTN"),
+]
+
+# Órdenes de compra reales. Estados: 1 pendiente, 2 aprobada, 3 rechazada,
+# 4 completa. Todas tienen shipdate, que es lo que permite el lead time real.
+# (id, revisión, estado, proveedor, envío, fecha orden, fecha envío, subtotal,
+#  impuesto, flete)
+PURCHASE_ORDERS = [
+    (1, 4, 4, 1580, 3, "2011-04-16", "2011-04-25", "201.04", "16.0832", "5.026"),
+    (2904, 4, 3, 1580, 5, "2014-05-13", "2014-05-22", "150.7905", "12.0632", "3.7698"),
+    (3852, 4, 1, 1580, 5, "2014-07-25", "2014-08-03", "150.7905", "12.0632", "3.7698"),
+    (3931, 4, 1, 1580, 5, "2014-07-30", "2014-08-08", "150.7905", "12.0632", "3.7698"),
+    (4007, 14, 2, 1594, 3, "2014-03-01", "2014-03-26", "554020", "44321.6", "11080.4"),
+    (4009, 9, 2, 1546, 3, "2013-11-09", "2013-12-04", "14915", "1193.2", "298.3"),
+]
+
+# Una línea representativa por orden, con productos del catálogo de prueba.
+# (orden, línea, vencimiento, cantidad, producto, precio, recibido, rechazado)
+PURCHASE_LINES = [
+    (1, 1, "2011-04-30", 4, 1, "50.26", "3.00", "0.00"),
+    (2904, 6427, "2014-05-27", 3, 1, "50.2635", "3.00", "3.00"),
+    (3852, 8477, "2014-08-08", 3, 1, "50.2635", "3.00", "0.00"),
+    (3931, 8640, "2014-08-13", 3, 1, "50.2635", "3.00", "0.00"),
+    (4007, 8811, "2014-05-14", 750, 853, "30.94", "750.00", "0.00"),
+    (4009, 8831, "2013-12-09", 1500, 870, "1.87", "1500.00", "0.00"),
+]
+
+# --- Ventas ---------------------------------------------------------------
+
+# Pedidos reales que incluyen el producto 870 entre abril y junio de 2014.
+# (id, revisión, fecha orden, vencimiento, fecha envío, estado, online, cliente,
+#  vendedor, territorio, envío, tipo de cambio, subtotal, impuesto, flete, total)
+SALES_ORDERS = [
+    (
+        69659,
+        8,
+        "2014-04-01",
+        "2014-04-13",
+        "2014-04-08",
+        5,
+        True,
+        11974,
+        None,
+        4,
+        1,
+        None,
+        "38.47",
+        "3.0776",
+        "0.9618",
+        "42.5094",
+    ),
+    (
+        69662,
+        8,
+        "2014-04-01",
+        "2014-04-13",
+        "2014-04-08",
+        5,
+        True,
+        28721,
+        None,
+        9,
+        1,
+        11766,
+        "39.98",
+        "3.1984",
+        "0.9995",
+        "44.1779",
+    ),
+    (
+        69679,
+        8,
+        "2014-04-01",
+        "2014-04-13",
+        "2014-04-08",
+        5,
+        True,
+        21420,
+        None,
+        4,
+        1,
+        None,
+        "78.48",
+        "6.2784",
+        "1.962",
+        "86.7204",
+    ),
+    (
+        75077,
+        8,
+        "2014-06-29",
+        "2014-07-11",
+        "2014-07-06",
+        5,
+        True,
+        16370,
+        None,
+        6,
+        1,
+        None,
+        "77.92",
+        "6.2336",
+        "1.948",
+        "86.1016",
+    ),
+    (
+        75078,
+        8,
+        "2014-06-29",
+        "2014-07-11",
+        "2014-07-06",
+        5,
+        True,
+        22341,
+        None,
+        1,
+        1,
+        None,
+        "73.96",
+        "5.9168",
+        "1.849",
+        "81.7258",
+    ),
+    (
+        75079,
+        8,
+        "2014-06-29",
+        "2014-07-11",
+        "2014-07-06",
+        5,
+        True,
+        12939,
+        None,
+        6,
+        1,
+        None,
+        "68.49",
+        "5.4792",
+        "1.7123",
+        "75.6815",
+    ),
+    (
+        75100,
+        8,
+        "2014-06-30",
+        "2014-07-12",
+        "2014-07-07",
+        5,
+        True,
+        13350,
+        None,
+        6,
+        1,
+        None,
+        "78.48",
+        "6.2784",
+        "1.962",
+        "86.7204",
+    ),
+    (
+        75103,
+        8,
+        "2014-06-30",
+        "2014-07-12",
+        "2014-07-07",
+        5,
+        True,
+        18529,
+        None,
+        5,
+        1,
+        None,
+        "39.98",
+        "3.1984",
+        "0.9995",
+        "44.1779",
+    ),
+    (
+        75104,
+        8,
+        "2014-06-30",
+        "2014-07-12",
+        "2014-07-07",
+        5,
+        True,
+        17151,
+        None,
+        1,
+        1,
+        None,
+        "12.94",
+        "1.0352",
+        "0.3235",
+        "14.2987",
+    ),
+]
+
+# Sólo se siembran las líneas de producto 870 de esos pedidos y dos líneas
+# sintéticas adicionales para probar el orden y la paginación del agregado.
+# (pedido, línea, producto, cantidad, precio, descuento)
+SALES_LINES = [
+    (69659, 105261, 870, 1, "4.99", "0"),
+    (69662, 105265, 870, 1, "4.99", "0"),
+    (69679, 105308, 870, 1, "4.99", "0"),
+    (75077, 121205, 870, 1, "4.99", "0"),
+    (75078, 121209, 870, 1, "4.99", "0"),
+    (75079, 121212, 870, 1, "4.99", "0"),
+    (75100, 121260, 870, 1, "4.99", "0"),
+    (75103, 121266, 870, 1, "4.99", "0"),
+    (75104, 121268, 870, 1, "4.99", "0"),
+    (75104, 121269, 9007, 5, "10.00", "0"),
+    (75104, 121270, 9008, 3, "10.00", "0"),
+]
+
+
+def _schemas(models: tuple[type, ...]) -> set[str]:
+    """Esquemas PostgreSQL que usan las tablas ``"esquema"."tabla"`` indicadas."""
+    names = {AW_SCHEMA}
+    for model in models:
+        table = model._meta.db_table
+        if table.startswith('"'):
+            names.add(table.split('"')[1])
+    return names
+
 
 def create_adventureworks_tables() -> None:
-    """Crea el esquema y las tablas AW que necesitan las pruebas."""
+    """Crea los esquemas y las tablas AW que necesitan las pruebas."""
     connection = connections["default"]
     with connection.cursor() as cursor:
-        cursor.execute(f'CREATE SCHEMA IF NOT EXISTS "{AW_SCHEMA}"')
+        for schema in sorted(_schemas(AW_MODELS)):
+            cursor.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
     with connection.schema_editor() as editor:
         for model in AW_MODELS:
             editor.create_model(model)
 
 
 def seed_adventureworks() -> None:
-    """Siembra catálogo, ubicaciones, existencias y movimientos."""
+    """Siembra catálogo, inventario, movimientos, compras y ventas."""
     seed_catalog()
     seed_inventory()
     seed_movements()
+    seed_purchasing()
+    seed_sales()
 
 
 def seed_catalog() -> None:
@@ -311,6 +581,189 @@ def seed_movements() -> None:
             )
         )
     TransactionHistory.objects.using("default").bulk_create(rows)
+
+
+def _timestamp(value: str) -> datetime:
+    """Convierte una fecha ISO del dump a ``datetime`` UTC con zona."""
+    return datetime.fromisoformat(value).replace(tzinfo=UTC)
+
+
+def seed_purchasing() -> None:
+    """Métodos de envío, proveedores, enlaces producto–proveedor y compras."""
+    ShipMethod.objects.using("default").bulk_create(
+        [
+            ShipMethod(
+                ship_method_id=ship_method_id,
+                name=name,
+                ship_base=Decimal(ship_base),
+                ship_rate=Decimal(ship_rate),
+                modified_date=MODIFIED,
+            )
+            for ship_method_id, name, ship_base, ship_rate in SHIP_METHODS
+        ]
+    )
+    Vendor.objects.using("default").bulk_create(
+        [
+            Vendor(
+                vendor_id=vendor_id,
+                account_number=account_number,
+                name=name,
+                credit_rating=credit_rating,
+                preferred_vendor_status=preferred,
+                active_flag=active,
+                purchasing_web_service_url=url,
+                modified_date=MODIFIED,
+            )
+            for vendor_id, account_number, name, credit_rating, preferred, active, url in VENDORS
+        ]
+    )
+    ProductVendor.objects.using("default").bulk_create(
+        [
+            ProductVendor(
+                product_id=product_id,
+                vendor_id=vendor_id,
+                average_lead_time=lead_time,
+                standard_price=Decimal(standard_price),
+                last_receipt_cost=Decimal(last_receipt_cost) if last_receipt_cost else None,
+                last_receipt_date=_timestamp(last_receipt_date) if last_receipt_date else None,
+                min_order_qty=min_order_qty,
+                max_order_qty=max_order_qty,
+                on_order_qty=on_order_qty,
+                unit_measure_code=unit_measure_code,
+                modified_date=MODIFIED,
+            )
+            for (
+                product_id,
+                vendor_id,
+                lead_time,
+                standard_price,
+                last_receipt_cost,
+                last_receipt_date,
+                min_order_qty,
+                max_order_qty,
+                on_order_qty,
+                unit_measure_code,
+            ) in PRODUCT_VENDORS
+        ]
+    )
+    PurchaseOrderHeader.objects.using("default").bulk_create(
+        [
+            PurchaseOrderHeader(
+                purchase_order_id=purchase_order_id,
+                revision_number=revision_number,
+                status=status,
+                vendor_id=vendor_id,
+                ship_method_id=ship_method_id,
+                order_date=_timestamp(order_date),
+                ship_date=_timestamp(ship_date),
+                subtotal=Decimal(subtotal),
+                tax_amount=Decimal(tax_amount),
+                freight=Decimal(freight),
+                modified_date=MODIFIED,
+            )
+            for (
+                purchase_order_id,
+                revision_number,
+                status,
+                vendor_id,
+                ship_method_id,
+                order_date,
+                ship_date,
+                subtotal,
+                tax_amount,
+                freight,
+            ) in PURCHASE_ORDERS
+        ]
+    )
+    PurchaseOrderDetail.objects.using("default").bulk_create(
+        [
+            PurchaseOrderDetail(
+                purchase_order_id=purchase_order_id,
+                purchase_order_detail_id=purchase_order_detail_id,
+                due_date=_timestamp(due_date),
+                order_qty=order_qty,
+                product_id=product_id,
+                unit_price=Decimal(unit_price),
+                received_qty=Decimal(received_qty),
+                rejected_qty=Decimal(rejected_qty),
+            )
+            for (
+                purchase_order_id,
+                purchase_order_detail_id,
+                due_date,
+                order_qty,
+                product_id,
+                unit_price,
+                received_qty,
+                rejected_qty,
+            ) in PURCHASE_LINES
+        ]
+    )
+
+
+def seed_sales() -> None:
+    """Pedidos de venta reales y sus líneas del producto 870."""
+    SalesOrderHeader.objects.using("default").bulk_create(
+        [
+            SalesOrderHeader(
+                sales_order_id=sales_order_id,
+                revision_number=revision_number,
+                order_date=_timestamp(order_date),
+                due_date=_timestamp(due_date),
+                ship_date=_timestamp(ship_date),
+                status=status,
+                online_order_flag=online_order,
+                customer_id=customer_id,
+                salesperson_id=salesperson_id,
+                territory_id=territory_id,
+                ship_method_id=ship_method_id,
+                currency_rate_id=currency_rate_id,
+                subtotal=Decimal(subtotal),
+                tax_amount=Decimal(tax_amount),
+                freight=Decimal(freight),
+                total_due=Decimal(total_due),
+                modified_date=MODIFIED,
+            )
+            for (
+                sales_order_id,
+                revision_number,
+                order_date,
+                due_date,
+                ship_date,
+                status,
+                online_order,
+                customer_id,
+                salesperson_id,
+                territory_id,
+                ship_method_id,
+                currency_rate_id,
+                subtotal,
+                tax_amount,
+                freight,
+                total_due,
+            ) in SALES_ORDERS
+        ]
+    )
+    SalesOrderDetail.objects.using("default").bulk_create(
+        [
+            SalesOrderDetail(
+                sales_order_id=sales_order_id,
+                sales_order_detail_id=sales_order_detail_id,
+                product_id=product_id,
+                order_qty=order_qty,
+                unit_price=Decimal(unit_price),
+                unit_price_discount=Decimal(unit_price_discount),
+            )
+            for (
+                sales_order_id,
+                sales_order_detail_id,
+                product_id,
+                order_qty,
+                unit_price,
+                unit_price_discount,
+            ) in SALES_LINES
+        ]
+    )
 
 
 def load_reference(name: str) -> str:
