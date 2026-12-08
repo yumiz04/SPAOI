@@ -1,0 +1,130 @@
+# Frontend — arquitectura y guía de trabajo
+
+React 19 + Vite 8 + TypeScript, Material UI, React Router y TanStack Query. La sesión es la
+de Django (cookie `HttpOnly`) y las escrituras se protegen con `X-CSRFToken`. El detalle del
+stack está en [ADR 0001](adr/0001-stack-y-arquitectura.md) y el contrato HTTP en
+[`docs/api/contrato_api.md`](../api/contrato_api.md).
+
+## Estructura
+
+```
+frontend/
+├── index.html
+├── vite.config.ts       # proxy /api y configuración de Vitest
+├── src/
+│   ├── app/             # App (rutas), providers, queryClient, theme
+│   ├── components/      # componentes compartidos (FullPageLoader)
+│   ├── features/
+│   │   ├── auth/        # api, AuthProvider, rutas protegidas, LoginForm
+│   │   └── layout/      # AppLayout, SideMenu, UserMenu
+│   ├── pages/           # páginas delgadas (login, dashboard, 404, ...)
+│   ├── services/        # apiClient y su prueba
+│   └── test/            # MSW, renderApp y setup de Vitest
+├── Dockerfile · .dockerignore
+```
+
+Convenciones:
+
+- Cada dominio vive en `src/features/<feature>/`; las páginas de `src/pages/` sólo componen.
+- Todo acceso HTTP pasa por `src/services/apiClient.ts` y rutas `/api/...`; no se llaman
+  endpoints absolutos ni se usan claves de API en el bundle (`VITE_*` sólo para el proxy).
+- Cada vista debe cubrir estados de carga, error y vacío cuando maneje datos (las vistas con
+  datos llegan en H12–H14).
+- Los componentes compartidos van en `src/components/`; los hooks reutilizables, en
+  `src/hooks/`.
+
+## Sesión y CSRF
+
+- `AuthProvider` restaura la sesión con `GET /api/auth/me/` mediante TanStack Query
+  (`retry: false`). Mientras carga, `isBootstrapping` muestra un loader a pantalla completa.
+- `login()` hace `POST /api/auth/login/`, guarda el usuario en la caché de React Query
+  (memoria) y limpia las consultas previas. `logout()` hace `POST /api/auth/logout/`, limpia
+  la caché y deja la aplicación en `/login`.
+- `apiClient` envía `credentials: 'include'` en todas las peticiones. En métodos de escritura
+  (`POST`, `PUT`, `PATCH`, `DELETE`) lee la cookie `csrftoken` y la envía en `X-CSRFToken`.
+  Si la cookie no existe, pide antes `GET /api/auth/csrf/`.
+- Nunca se usa `localStorage` ni `sessionStorage`: no hay tokens ni credenciales en el
+  navegador más allá de las cookies que gestiona Django.
+- Los errores del envelope `{error: {code, message, details}}` se convierten en `ApiError`
+  (`status`, `code`, `message`, `details`); las vistas muestran el mensaje sin trazas.
+
+## Rutas
+
+| Ruta | Acceso | Contenido |
+|---|---|---|
+| `/login` | Sólo anónimos | Formulario de inicio de sesión |
+| `/dashboard` | Sesión | Página inicial; las métricas llegan en H12–H14 |
+| `/products`, `/inventory`, `/movements`, `/sales`, `/purchases`, `/suppliers`, `/risks`, `/lots`, `/assistant` | Sesión | Marcadores «Próximamente» hasta su historia |
+| `/admin` | Sesión + rol `administrador` (o superusuario) | Administración, pendiente de H-futuras |
+| `*` | Público | 404 |
+
+- `ProtectedRoute` redirige a `/login` conservando el destino en `state.from`; tras el login
+  se vuelve a esa ruta. `PublicOnlyRoute` evita que un usuario autenticado vea el login.
+- `RequireRole` es una guarda de interfaz: **el backend siempre vuelve a validar permisos**.
+- El menú lateral sigue las vistas de la especificación §11.1 y muestra el usuario y su rol;
+  «Administración» sólo aparece para administradores.
+
+## Proxy y entornos
+
+- En desarrollo, Vite reenvía `/api` a `VITE_API_PROXY_TARGET` (por defecto
+  `http://localhost:8000`) conservando el `Host` del navegador, para que cookies y CSRF sean
+  del mismo origen.
+- En Compose, el servicio `frontend` construye la imagen y ejecuta el servidor de desarrollo
+  en el puerto 5173, con el proxy apuntando a `http://backend:8000` y `node_modules` en un
+  volumen propio del contenedor.
+- En producción se servirá `dist/` detrás del mismo dominio que la API mediante proxy
+  inverso. El proveedor de despliegue está pendiente (H30); no se añade configuración de
+  ningún cloud.
+
+## Pruebas
+
+Vitest + jsdom + React Testing Library + MSW. `src/test/setup.ts` instala el polyfill de
+`matchMedia` (layout de escritorio), limpia la caché de MSW y la cookie CSRF entre casos.
+`renderApp` monta la aplicación con un `QueryClient` nuevo en cada prueba.
+
+Casos cubiertos (H07):
+
+- visitante anónimo en ruta protegida → `/login`;
+- login correcto → dashboard con el usuario actual;
+- credenciales inválidas → mensaje del backend;
+- login → vuelve a la ruta pedida;
+- validación local de campos vacíos;
+- logout llama al endpoint y vuelve al login;
+- menú lateral y usuario actual; «Administración» visible sólo para administradores;
+- `/admin` denegado a un analista y permitido a un administrador;
+- `apiClient`: `X-CSRFToken` desde cookie o endpoint, lecturas sin CSRF, envelope de error y
+  respuestas `204`.
+
+## Comandos
+
+```bash
+cd frontend
+npm ci                    # instala versiones fijadas por package-lock.json
+npm run dev               # Vite en http://localhost:5173
+npm run lint              # oxlint
+npm run typecheck         # tsc -b
+npm test                  # Vitest (una pasada)
+npm run build             # tsc -b && vite build
+```
+
+Con Docker Compose:
+
+```bash
+docker compose up -d --build backend frontend
+docker compose ps
+docker compose logs -f frontend
+```
+
+| Variable | Uso | Por defecto |
+|---|---|---|
+| `FRONTEND_PORT` | Puerto publicado del frontend | `5173` |
+| `VITE_API_PROXY_TARGET` | Destino del proxy `/api` | `http://localhost:8000` en local; `http://backend:8000` en Compose |
+
+Sólo se exponen al bundle las variables `VITE_*`; nunca se guardan secretos en ellas.
+
+## Alcance de H07
+
+Incluye el proyecto React + Vite + TS, el cliente HTTP con sesión y CSRF, login, rutas
+protegidas, layout principal, pruebas del flujo y el servicio de Compose. **No incluye** datos
+operativos de dashboard/inventario (H12–H14), gestión de usuarios, permisos de dominio ni
+despliegue (H30).

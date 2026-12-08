@@ -10,7 +10,8 @@ H01 completada: repositorio limpio, estructura base y estrategia de ramas. H02 c
 `compose.yaml` levanta PostgreSQL 16 + pgvector y el perfil opcional de Ollama. H04 completada:
 AdventureWorks se restaura al crear el volumen, con diccionario de datos y once consultas de
 referencia. H06 completada: backend Django 5.2 + DRF con autenticación por sesión, CSRF, roles
-y documentación OpenAPI. El servicio `frontend` llega en H07. El prototipo anterior queda
+y documentación OpenAPI. H07 completada: SPA React + Vite + TypeScript con login, rutas
+protegidas, layout principal y servicio `frontend` en Compose. El prototipo anterior queda
 archivado en el tag `legacy-v0`.
 
 ## Stack
@@ -45,6 +46,7 @@ herramientas del agente llaman a `selectors`/`services`, nunca al ORM ni a SQL.
 - [Especificación funcional](docs/Especificacion_Sistema_Inteligente_Inventarios.md)
 - [Contrato de la API](docs/api/contrato_api.md)
 - [Arquitectura del backend](docs/architecture/backend.md)
+- [Arquitectura del frontend](docs/architecture/frontend.md)
 - [Diccionario de datos de AdventureWorks](docs/database/diccionario_datos.md)
 - [Consultas de referencia de los 11 casos de uso](database/scripts/referencia/README.md)
 - [Backlog del equipo](docs/backlog/BACKLOG.md)
@@ -58,7 +60,7 @@ locales; `.env` está ignorado por Git.
 
 ```bash
 cp .env.example .env        # PowerShell: Copy-Item .env.example .env
-docker compose up -d db backend
+docker compose up -d --build db backend frontend
 docker compose ps
 docker compose exec db psql -U app_user -d inventory -c "\dx"
 docker compose exec db psql -U app_user -d inventory -c "SELECT count(*) FROM sales.salesorderheader;"
@@ -69,8 +71,11 @@ docker compose down         # conserva el volumen; `docker compose down -v` borr
 |---|---|---|
 | `db` | 5432 (`DB_PORT`) | PostgreSQL 16 + pgvector, AdventureWorks restaurada, `aw_reader` de solo lectura |
 | `backend` | 8000 (`BACKEND_PORT`) | H06, Django 5.2 + DRF, sesión + CSRF |
-| `frontend` | 5173 | H07 |
+| `frontend` | 5173 (`FRONTEND_PORT`) | H07, SPA React + Vite con login y rutas protegidas |
 | `ollama` | 11434 | H02, perfil `ollama` |
+
+La SPA queda en <http://localhost:5173> y reenvía `/api` al backend; la sesión y el CSRF son
+del mismo origen.
 
 Al inicializar el volumen, `database/scripts/init/` crea la extensión `vector`, restaura
 AdventureWorks desde `database/adventureworks/adventureworks.dump` y crea el usuario
@@ -100,6 +105,23 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   `GET /api/auth/me/`. Cookies de sesión `HttpOnly` + token CSRF en `X-CSRFToken`; nada en
   `localStorage`. Contrato completo en [docs/api/contrato_api.md](docs/api/contrato_api.md).
 
+### Frontend
+
+La SPA usa el cliente HTTP `src/services/apiClient.ts` (cookies de sesión y `X-CSRFToken`) y
+protege las rutas: sin sesión redirige a `/login` y, tras autenticarse, vuelve al destino
+pedido. El menú lateral y el usuario actual están en el layout principal.
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173; proxy /api → VITE_API_PROXY_TARGET
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+Con el stack en Compose la SPA se sirve en <http://localhost:5173>; el contenedor usa
+`http://backend:8000` como destino del proxy. Detalle en
+[docs/architecture/frontend.md](docs/architecture/frontend.md).
+
 LLM local (opcional):
 
 ```bash
@@ -107,8 +129,8 @@ docker compose --profile ollama up -d
 ```
 
 Descarga `OLLAMA_MODEL` (por defecto `qwen3:8b`) en el volumen `ollama_models`; solo la
-primera vez. `docker compose up --build` levantará el stack completo cuando exista el
-servicio `frontend` (H07).
+primera vez. `docker compose up --build` levanta el stack completo (`db`, `backend` y
+`frontend`).
 
 ## Ramas y commits
 

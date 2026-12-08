@@ -86,9 +86,10 @@ Respuesta `200`:
 }
 ```
 
-Al iniciar sesión Django rota el token CSRF: el cliente **debe** usar el `csrfToken` de esta
-respuesta para las siguientes escrituras. La cookie `sessionid` es `HttpOnly` y
-`SameSite=Lax` (en producción también `Secure`).
+Al iniciar sesión Django rota el token CSRF y actualiza la cookie `csrftoken`. El cuerpo
+incluye `csrfToken` como alternativa para clientes que no leen cookies, pero la SPA vuelve a
+leer la cookie tras el login porque es la que Django rota. La cookie `sessionid` es `HttpOnly`
+y `SameSite=Lax` (en producción también `Secure`).
 
 Errores: `400 validation_error` si faltan campos; `400 invalid_credentials` si las
 credenciales son incorrectas o la cuenta está inactiva; `403 csrf_failed` sin token.
@@ -135,10 +136,17 @@ declaran `allowed_roles`; si no lo declaran, el permiso deniega.
 
 ## Flujo de cookies en el frontend
 
-1. `GET /api/auth/csrf/` → guarda la cookie `csrftoken`.
-2. `POST /api/auth/login/` con `X-CSRFToken` → crea la cookie de sesión.
-3. Toda escritura posterior envía `X-CSRFToken` con el token vigente.
-4. `POST /api/auth/logout/` con `X-CSRFToken` → `204`.
+1. `GET /api/auth/me/` al cargar la SPA: si hay sesión, devuelve el usuario; si no, `403`.
+2. Antes de la primera escritura, si no existe la cookie `csrftoken`, la SPA llama a
+   `GET /api/auth/csrf/`.
+3. `POST /api/auth/login/` con `X-CSRFToken` → crea la cookie de sesión y rota `csrftoken`.
+4. Toda escritura posterior envía `X-CSRFToken` con el valor actual de la cookie.
+5. `POST /api/auth/logout/` con `X-CSRFToken` → `204`; la SPA limpia la caché y vuelve a
+   `/login`.
+
+`src/services/apiClient.ts` es el único punto de acceso HTTP: `credentials: 'include'`, lectura
+de `csrftoken` en cada escritura y conversión del envelope de error en `ApiError`. Ni tokens ni
+credenciales se guardan en `localStorage` o `sessionStorage`.
 
 En desarrollo, Vite hace proxy de `/api/...` hacia Django para que las cookies sean del mismo
 origen. En producción, frontend y API se sirven bajo el mismo dominio mediante proxy inverso.
