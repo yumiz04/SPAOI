@@ -248,4 +248,5 @@ def test_agent_only_has_read_tools(user):
         TOOL,
         "evaluar_reglas_negocio",
         "evaluar_riesgo_desabasto",
+        "consultar_pronostico",
     }

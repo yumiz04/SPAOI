@@ -121,3 +121,47 @@ def weekly_units_sold(product_ids: Iterable[int], *, end: date, weeks: int) -> d
         week = (row["day"] - start).days // 7
         result[row["product_id"]][week] += int(row["units"])
     return result
+
+
+def monthly_units_sold(
+    product_ids: Iterable[int] | None = None, *, end: date
+) -> dict[int, dict[date, int]]:
+    """Unidades vendidas por producto y mes calendario hasta el día ``end`` incluido.
+
+    Cada mes se identifica por su primer día. Solo aparecen los meses con ventas
+    del producto; los meses sin venta se distinguen con ``months_with_orders``.
+    Las ventas de AdventureWorks no tienen ubicación: la demanda es por producto.
+    """
+    queryset = SalesOrderDetail.objects.filter(
+        sales_order__order_date__lt=datetime.combine(end + timedelta(days=1), time.min, tzinfo=UTC)
+    )
+    if product_ids is not None:
+        queryset = queryset.filter(product_id__in=list(product_ids))
+    rows = (
+        queryset.annotate(month=TruncMonth("sales_order__order_date", tzinfo=UTC))
+        .values("product_id", "month")
+        .annotate(units=Sum("order_qty"))
+        .order_by()
+    )
+    result: dict[int, dict[date, int]] = {}
+    for row in rows:
+        month = row["month"].date() if isinstance(row["month"], datetime) else row["month"]
+        result.setdefault(row["product_id"], {})[month] = int(row["units"])
+    return result
+
+
+def months_with_orders(*, end: date) -> list[date]:
+    """Meses (primer día) con al menos un pedido de venta registrado hasta ``end``.
+
+    Un mes sin ningún pedido es un mes sin registro, no un mes de demanda cero.
+    """
+    months = (
+        SalesOrderHeader.objects.filter(
+            order_date__lt=datetime.combine(end + timedelta(days=1), time.min, tzinfo=UTC)
+        )
+        .annotate(month=TruncMonth("order_date", tzinfo=UTC))
+        .values_list("month", flat=True)
+        .order_by()
+        .distinct()
+    )
+    return sorted(m.date() if isinstance(m, datetime) else m for m in months)

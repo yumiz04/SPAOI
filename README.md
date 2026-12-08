@@ -165,6 +165,17 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```
 
   Detalle en `docs/ai-evaluation/riesgo_difuso.md`.
+- Pronóstico de demanda (H24): promedio móvil mensual (3 meses por defecto) y pronóstico
+  ingenuo por producto, evaluados con MAE, RMSE y WAPE en meses reservados. `GET
+  /api/forecasts/` lista los pronósticos guardados y el agente los calcula con
+  `consultar_pronostico`. Son estimaciones exploratorias:
+
+  ```bash
+  docker compose exec backend python manage.py generate_forecasts   # --window, --horizon, --method, --dry-run
+  docker compose exec backend python manage.py evaluate_forecasts   # compara métodos
+  ```
+
+  Detalle en `docs/ai-evaluation/pronostico_demanda.md`.
 
 ### Frontend
 

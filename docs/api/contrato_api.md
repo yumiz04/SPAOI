@@ -716,9 +716,11 @@ Respuesta `200`:
   llaman a los selectores de dominio (nunca SQL): `buscar_productos`, `consultar_existencias`,
   `consultar_movimientos`, `consultar_ventas`, `consultar_ordenes_compra`,
   `consultar_proveedores`, `consultar_lotes`, desde H20 `buscar_politicas_inventario`,
-  desde H21 `evaluar_reglas_negocio` y, desde H23, `evaluar_riesgo_desabasto` (calcula el
+  desde H21 `evaluar_reglas_negocio`, desde H23 `evaluar_riesgo_desabasto` (calcula el
   riesgo difuso sin guardarlo; argumentos `producto_id`, `ubicacion_id`, `nivel`,
-  `fecha_referencia` y `limite`).
+  `fecha_referencia` y `limite`) y, desde H24, `consultar_pronostico` (calcula el pronóstico
+  sin guardarlo; argumentos `producto_id`, `metodo`, `ventana_meses` 1–24, `horizonte_dias`
+  1–180, `fecha_corte` y `limite`).
   Sus argumentos se validan con Pydantic (identificadores ≥ 1, `limite` 1–50 con 20 por defecto, periodos de como máximo 366 días,
   sin argumentos desconocidos).
 - **Pista de intención (H22).** Antes de llamar al modelo, un clasificador Naive Bayes estima
@@ -1165,3 +1167,70 @@ Respuesta `201` si se guardó o `200` con `persist: false`:
 Cada fila de `results` tiene la misma forma que en `GET /api/risks/`, con `score` numérico.
 Las filas sin datos suficientes no se guardan. Errores `400 validation_error`: fecha con otro
 formato, `limit` fuera de rango o identificadores no válidos.
+
+### Pronóstico de demanda (H24)
+
+#### `GET /api/forecasts/`
+
+Pronósticos de demanda guardados: el más reciente de cada producto, método y ventana, de
+mayor a menor demanda estimada. Exige sesión (`403 not_authenticated` sin ella); cualquier
+rol puede consultarlo. Son **estimaciones exploratorias** (`kind: "pronostico"`), no datos
+históricos. Se generan con `python manage.py generate_forecasts` (método, cálculo y
+evaluación en `docs/ai-evaluation/pronostico_demanda.md`).
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `product_id` | entero ≥ 1 | Limita a un producto. |
+| `method` | `promedio_movil`, `ingenuo` | Limita a un método. |
+| `page`, `page_size` | entero | Paginación estándar (máximo 100). |
+
+Respuesta `200` (envoltura paginada):
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 5,
+      "kind": "pronostico",
+      "product": {"id": 870, "product_number": "WB-H098", "name": "Water Bottle - 30 oz."},
+      "location_id": null,
+      "method": "promedio_movil",
+      "window": 3,
+      "horizon_days": 30,
+      "estimated_demand": "391.98",
+      "generated_at": "2026-12-08T10:00:00Z",
+      "cutoff_date": "2014-06-30",
+      "period": "mes",
+      "daily_demand": 13.0659,
+      "months_used": [
+        {"month": "2014-04", "units": 386, "days": 30},
+        {"month": "2014-05", "units": 642, "days": 31},
+        {"month": "2014-06", "units": 161, "days": 30}
+      ],
+      "history": [{"month": "2013-07", "units": 603}, "…", {"month": "2014-06", "units": 161}],
+      "evaluation": {
+        "holdout_months": 3,
+        "start": "2014-04",
+        "end": "2014-06",
+        "method": {"n": 3, "mae": 215.6556, "rmse": 261.4227, "wape": 0.5441, "actual_total": 1189.0, "forecast_total": 1732.03},
+        "naive": {"n": 3, "mae": 436.3656, "rmse": 474.0253, "wape": 1.101, "actual_total": 1189.0, "forecast_total": 2498.1},
+        "beats_naive": true
+      },
+      "notes": []
+    }
+  ]
+}
+```
+
+- `estimated_demand` son las unidades estimadas para los próximos `horizon_days` días
+  (`daily_demand × horizon_days`). `window` es nulo para el método `ingenuo`.
+- `location_id` es nulo: las ventas de AdventureWorks no tienen ubicación y el pronóstico es
+  por producto.
+- `evaluation` es nulo si el historial no alcanza para reservar meses; `wape` es nulo si la
+  demanda real del periodo reservado fue 0.
+- `history` muestra hasta los últimos 12 meses con registro.
+
+Errores `400 validation_error`: método desconocido o identificador no válido.
