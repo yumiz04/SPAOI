@@ -84,7 +84,11 @@ anteriores se conservan con `activo = False`.
 | `score` | numeric(5,2) | no | 0–100 |
 | `nivel` | varchar(6) | no | `bajo` (0–34), `medio` (35–69), `alto` (70–100) |
 | `explicacion` | text | no | Variables, reglas y datos faltantes en texto |
+| `detalle` | jsonb | no | Desde H23: fecha de referencia, ventana, umbrales, variables, pertenencias, reglas activadas, datos faltantes y notas. `{}` por defecto |
 | `created_at` | timestamptz | no | Auditoría |
+
+Las filas las genera el motor difuso de H23 (`POST /api/risks/evaluate/` o
+`python manage.py evaluate_stockout_risk`); ver `docs/ai-evaluation/riesgo_difuso.md`.
 
 ### `app.app_pronostico`
 

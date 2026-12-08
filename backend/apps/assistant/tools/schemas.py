@@ -196,3 +196,19 @@ class EvaluarReglasArgs(ToolArgs):
         default=None, description="Devuelve solo los hallazgos de esta severidad."
     )
     limite: int = Limit
+
+
+class EvaluarRiesgoArgs(ToolArgs):
+    producto_id: int | None = Field(default=None, ge=1, description="Limita a un producto.")
+    ubicacion_id: int | None = Field(default=None, ge=1, description="Limita a una ubicación.")
+    nivel: Literal["alto", "medio", "bajo"] | None = Field(
+        default=None, description="Devuelve solo las evaluaciones de este nivel."
+    )
+    fecha_referencia: date | None = Field(
+        default=None,
+        description=(
+            "Día final de la ventana de demanda (AAAA-MM-DD); por defecto, el último día "
+            "con ventas (2014-06-30)."
+        ),
+    )
+    limite: int = Limit

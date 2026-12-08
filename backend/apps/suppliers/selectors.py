@@ -12,6 +12,7 @@ Python: unirlos en una sola consulta multiplicaría las filas (productos ×
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from decimal import Decimal
 
 from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Max, Min
@@ -102,3 +103,23 @@ def list_suppliers(
             }
         )
     return results
+
+
+def declared_lead_times(product_ids: Iterable[int]) -> dict[int, dict[str, Decimal | int]]:
+    """Lead time declarado promedio y número de proveedores por producto.
+
+    Promedia ``averageleadtime`` de todos los proveedores del producto. Los
+    productos sin proveedor no aparecen.
+    """
+    rows = (
+        ProductVendor.objects.filter(product_id__in=list(product_ids))
+        .values("product_id")
+        .annotate(lead_time=Avg("average_lead_time"), vendors=Count("vendor_id"))
+    )
+    return {
+        row["product_id"]: {
+            "lead_time_days": Decimal(row["lead_time"]).quantize(Decimal("0.01")),
+            "vendors": row["vendors"],
+        }
+        for row in rows
+    }

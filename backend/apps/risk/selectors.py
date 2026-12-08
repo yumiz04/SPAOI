@@ -28,3 +28,20 @@ def latest_high_risk() -> QuerySet[EvaluacionRiesgo]:
 
 def has_evaluations() -> bool:
     return EvaluacionRiesgo.objects.exists()
+
+
+def list_latest_evaluations(
+    *,
+    level: str | None = None,
+    product_id: int | None = None,
+    location_id: int | None = None,
+) -> QuerySet[EvaluacionRiesgo]:
+    """Última evaluación de cada par, del mayor al menor puntaje."""
+    queryset = latest_evaluations()
+    if level is not None:
+        queryset = queryset.filter(nivel=level)
+    if product_id is not None:
+        queryset = queryset.filter(product_id=product_id)
+    if location_id is not None:
+        queryset = queryset.filter(location_id=location_id)
+    return queryset.order_by("-score", "product_id", "location_id")

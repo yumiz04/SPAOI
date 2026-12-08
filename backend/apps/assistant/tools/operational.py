@@ -25,6 +25,8 @@ from apps.purchasing.selectors import list_purchase_orders
 from apps.purchasing.serializers import PurchaseOrderSerializer
 from apps.reasoning.serializers import FindingSerializer
 from apps.reasoning.services import evaluate_rules
+from apps.risk.serializers import RiskAssessmentSerializer
+from apps.risk.services import evaluate_risk
 from apps.sales.selectors import list_sales, sales_trend
 from apps.sales.serializers import SalesSummarySerializer, SalesTrendPointSerializer
 from apps.suppliers.selectors import list_suppliers
@@ -40,6 +42,7 @@ from .schemas import (
     ConsultarProveedoresArgs,
     ConsultarVentasArgs,
     EvaluarReglasArgs,
+    EvaluarRiesgoArgs,
 )
 
 Rows = list[dict[str, Any]]
@@ -243,3 +246,41 @@ def evaluar_reglas_negocio(args: EvaluarReglasArgs) -> Outcome:
         "resumen": report.resumen,
     }
     return rows, len(report.hallazgos), notas, extra
+
+
+def evaluar_riesgo_desabasto(args: EvaluarRiesgoArgs) -> Outcome:
+    report = evaluate_risk(
+        product_id=args.producto_id,
+        location_id=args.ubicacion_id,
+        reference_date=args.fecha_referencia,
+        persist=False,
+    )
+    evaluations = report.evaluaciones
+    if args.nivel:
+        evaluations = [a for a in evaluations if a.nivel == args.nivel]
+    rows = [
+        {key: value for key, value in row.items() if key not in ("memberships", "id")}
+        for row in RiskAssessmentSerializer(evaluations[: args.limite], many=True).data
+    ]
+    ventana = report.ventana
+    notas = [
+        "Riesgo calculado con lógica difusa (cálculo, no dato registrado): es una alerta de "
+        "apoyo y debe validarse antes de comprar.",
+        f"Demanda de las {ventana['semanas']} semanas del {ventana['inicio']} al "
+        f"{ventana['fin']}. Las ventas no tienen ubicación: la cobertura compara la "
+        "existencia de la ubicación con la demanda total del producto.",
+        "Explica cada resultado con variables (cobertura, tiempo de entrega, coeficiente de "
+        "variación) y activated_rules; menciona missing_data y notes si los hay.",
+    ]
+    if report.no_evaluadas:
+        notas.append(
+            f"{len(report.no_evaluadas)} filas no se evaluaron por datos insuficientes "
+            "(normalmente, sin ventas en la ventana): no las presentes como riesgo bajo."
+        )
+    if not evaluations:
+        notas.append("Ninguna fila evaluada cumple los filtros: dilo explícitamente.")
+    extra = {
+        "fecha_referencia": report.fecha_referencia.isoformat(),
+        "no_evaluadas": len(report.no_evaluadas),
+    }
+    return rows, len(evaluations), notas, extra

@@ -7,14 +7,15 @@ acotado por ``MAX_PERIOD_DAYS`` (validado en el serializer).
 
 from __future__ import annotations
 
-from datetime import UTC, date
+from collections.abc import Iterable
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, QuerySet, Sum, Value
-from django.db.models.functions import TruncMonth
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Max, QuerySet, Sum, Value
+from django.db.models.functions import TruncDate, TruncMonth
 
 from apps.core.periods import period_bounds
-from apps.sales.models import SalesOrderDetail
+from apps.sales.models import SalesOrderDetail, SalesOrderHeader
 
 # El port no incluye la columna calculada `linetotal`: se reconstruye con
 # `orderqty * unitprice * (1 - unitpricediscount)`, como en la consulta 05.
@@ -84,3 +85,39 @@ def sales_trend(
         )
         .order_by("month")
     )
+
+
+def last_sale_date() -> date | None:
+    """Día del pedido de venta más reciente del histórico."""
+    latest = SalesOrderHeader.objects.aggregate(latest=Max("order_date"))["latest"]
+    return latest.astimezone(UTC).date() if latest else None
+
+
+def weekly_units_sold(product_ids: Iterable[int], *, end: date, weeks: int) -> dict[int, list[int]]:
+    """Unidades vendidas por semana en las ``weeks`` semanas que terminan en ``end``.
+
+    La semana 0 es la más antigua y la última incluye el día ``end``. Cada
+    producto pedido aparece con ``weeks`` valores (ceros si no vendió). Las
+    ventas de AdventureWorks no tienen ubicación: la demanda es por producto.
+    """
+    ids = list(product_ids)
+    start = end - timedelta(days=weeks * 7 - 1)
+    result = {product_id: [0] * weeks for product_id in ids}
+    if not ids:
+        return result
+    rows = (
+        SalesOrderDetail.objects.filter(
+            product_id__in=ids,
+            sales_order__order_date__gte=datetime.combine(start, time.min, tzinfo=UTC),
+            sales_order__order_date__lt=datetime.combine(
+                end + timedelta(days=1), time.min, tzinfo=UTC
+            ),
+        )
+        .annotate(day=TruncDate("sales_order__order_date", tzinfo=UTC))
+        .values("product_id", "day")
+        .annotate(units=Sum("order_qty"))
+    )
+    for row in rows:
+        week = (row["day"] - start).days // 7
+        result[row["product_id"]][week] += int(row["units"])
+    return result

@@ -715,8 +715,10 @@ Respuesta `200`:
 - **Herramientas (H17).** El agente consulta datos sólo con herramientas de lectura que
   llaman a los selectores de dominio (nunca SQL): `buscar_productos`, `consultar_existencias`,
   `consultar_movimientos`, `consultar_ventas`, `consultar_ordenes_compra`,
-  `consultar_proveedores`, `consultar_lotes`, desde H20 `buscar_politicas_inventario` y,
-  desde H21, `evaluar_reglas_negocio`.
+  `consultar_proveedores`, `consultar_lotes`, desde H20 `buscar_politicas_inventario`,
+  desde H21 `evaluar_reglas_negocio` y, desde H23, `evaluar_riesgo_desabasto` (calcula el
+  riesgo difuso sin guardarlo; argumentos `producto_id`, `ubicacion_id`, `nivel`,
+  `fecha_referencia` y `limite`).
   Sus argumentos se validan con Pydantic (identificadores ≥ 1, `limite` 1–50 con 20 por defecto, periodos de como máximo 366 días,
   sin argumentos desconocidos).
 - **Pista de intención (H22).** Antes de llamar al modelo, un clasificador Naive Bayes estima
@@ -1050,3 +1052,116 @@ reglas se devuelven igual.
 
 Errores `400 validation_error`: código de regla o severidad desconocidos, fecha con otro
 formato o identificadores menores que 1.
+
+### Riesgo de desabasto (H23)
+
+Evaluación con lógica difusa por producto y ubicación (variables, funciones de pertenencia,
+reglas y escenarios en `docs/ai-evaluation/riesgo_difuso.md`). Exigen sesión
+(`403 not_authenticated` sin ella). Los resultados son **cálculos** de apoyo.
+
+#### `GET /api/risks/`
+
+Última evaluación guardada de cada par producto–ubicación, del mayor al menor puntaje. Lo
+puede consultar cualquier rol.
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `level` | `alto`, `medio`, `bajo` | Solo ese nivel. |
+| `product_id` | entero ≥ 1 | Limita a un producto. |
+| `location_id` | entero ≥ 1 | Limita a una ubicación. |
+| `page`, `page_size` | entero | Paginación estándar (máximo 100). |
+
+Respuesta `200` (envoltura paginada):
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 12,
+      "product": {"id": 870, "product_number": "WB-H098", "name": "Water Bottle - 30 oz."},
+      "location": {"id": 7, "name": "Finished Goods Storage"},
+      "score": "50.00",
+      "level": "medio",
+      "evaluated_at": "2026-12-08T10:00:00Z",
+      "reference_date": "2014-06-30",
+      "explanation": "Riesgo medio (50.00/100): cobertura de 3528.0 días (alta), …",
+      "variables": {
+        "stock": 252,
+        "daily_demand": 0.0714,
+        "weekly_sales": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6],
+        "coverage_days": 3528.0,
+        "lead_time_days": 45.0,
+        "lead_time_source": "proveedores",
+        "vendors": 1,
+        "coefficient_of_variation": 3.3166
+      },
+      "memberships": {
+        "cobertura": {"baja": 0.0, "media": 0.0, "alta": 1.0},
+        "tiempo_entrega": {"corto": 0.0, "medio": 0.0, "largo": 1.0},
+        "variabilidad": {"baja": 0.0, "media": 0.0, "alta": 1.0}
+      },
+      "activated_rules": [
+        {
+          "rule": "Si la cobertura es alta, el tiempo de entrega es largo y la variabilidad es alta, el riesgo es medio",
+          "risk_term": "medio",
+          "activation": 1.0,
+          "from_specification": true
+        }
+      ],
+      "missing_data": [],
+      "notes": ["Cobertura mayor que 180 días: se evalúa como el máximo.", "…"]
+    }
+  ]
+}
+```
+
+`lead_time_source` es `proveedores` (promedio de `averageleadtime`) o `fabricacion`
+(`daystomanufacture`). Errores `400 validation_error`: nivel desconocido o identificadores
+no válidos.
+
+#### `POST /api/risks/evaluate/`
+
+Calcula el riesgo de las filas de inventario que cumplen los filtros y, por defecto, lo
+guarda en `app.app_evaluacion_riesgo`. Requiere rol **administrador** o **encargado**
+(`403 permission_denied` para analista) y cabecera `X-CSRFToken`.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `product_id` | entero ≥ 1 | Opcional. |
+| `location_id` | entero ≥ 1 | Opcional. |
+| `reference_date` | `AAAA-MM-DD` | Fin de la ventana de 12 semanas; por defecto, el último día con ventas. |
+| `persist` | booleano | `true` por defecto. Con `false` solo calcula. |
+| `limit` | entero 1–100 | Filas devueltas en `results` y `not_evaluated_results` (20 por defecto). Los conteos son completos. |
+
+Respuesta `201` si se guardó o `200` con `persist: false`:
+
+```json
+{
+  "reference_date": "2014-06-30",
+  "window": {"inicio": "2014-04-08", "fin": "2014-06-30", "semanas": 12},
+  "thresholds": {"coverage_critical_days": 7.0, "coverage_low_days": 30.0, "high_variability": 1.0},
+  "persisted": true,
+  "evaluated": 281,
+  "not_evaluated": 788,
+  "by_level": {"alto": 12, "medio": 96, "bajo": 173},
+  "results": [{"id": 13, "product": {"…": "…"}, "score": 90.0, "level": "alto", "…": "…"}],
+  "not_evaluated_results": [
+    {
+      "id": null,
+      "product": {"id": 1, "product_number": "AR-5381", "name": "Adjustable Race"},
+      "location": {"id": 1, "name": "Tool Crib"},
+      "score": null,
+      "level": null,
+      "missing_data": ["Sin ventas del producto en la ventana: la cobertura es indefinida y el coeficiente de variación no está disponible."],
+      "…": "…"
+    }
+  ]
+}
+```
+
+Cada fila de `results` tiene la misma forma que en `GET /api/risks/`, con `score` numérico.
+Las filas sin datos suficientes no se guardan. Errores `400 validation_error`: fecha con otro
+formato, `limit` fuera de rango o identificadores no válidos.
