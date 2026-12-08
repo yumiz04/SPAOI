@@ -27,6 +27,7 @@ _DEFAULT_MESSAGES = {
     "throttled": "Demasiadas solicitudes.",
     "parse_error": "El cuerpo de la solicitud no es válido.",
     "unsupported_media_type": "Tipo de contenido no soportado.",
+    "agent_unavailable": "El asistente no está disponible en este momento.",
 }
 
 

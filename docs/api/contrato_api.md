@@ -41,6 +41,7 @@ Todas las respuestas de error usan el mismo envelope:
 | `not_found` | 404 | El recurso no existe |
 | `method_not_allowed` | 405 | Método HTTP no soportado por el endpoint |
 | `throttled` | 429 | Límite de solicitudes excedido |
+| `agent_unavailable` | 503 | El proveedor LLM no está configurado o no pudo responder |
 
 `details` conserva el detalle de DRF (errores por campo, texto de la excepción) para que el
 frontend señale el campo concreto sin interpretar mensajes. Los fallos no controlados
@@ -153,5 +154,47 @@ origen. En producción, frontend y API se sirven bajo el mismo dominio mediante 
 
 ## Endpoints de dominio
 
+### `POST /api/agent/chat/`
+
+Exige sesión y token CSRF. Envía un mensaje al agente conversacional y devuelve su
+respuesta junto con los datos y las fuentes disponibles.
+
+Solicitud:
+
+```json
+{
+  "conversation_id": null,
+  "message": "¿Qué productos tienen riesgo alto de desabasto?"
+}
+```
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `conversation_id` | UUID o `null` | No | Identificador de la conversación. Si se omite se genera uno nuevo. |
+| `message` | string, 1–4000 caracteres | Sí | Mensaje del usuario; no puede estar vacío. |
+
+Respuesta `200`:
+
+```json
+{
+  "conversation_id": "8d5b7c1e-4f2a-4b7e-9a2c-0d1e2f3a4b5c",
+  "answer": "Respuesta del modelo en Markdown.",
+  "data": {"items": []},
+  "tools_used": [],
+  "sources": [],
+  "created_at": "2026-12-07T10:00:00Z"
+}
+```
+
+- El proveedor se elige con `LLM_PROVIDER` (`gemini`, `ollama`, `openrouter` o `fake`).
+  `fake` es determinista y no consume cuota; las pruebas automáticas siempre lo usan.
+- **H15 no persiste conversaciones ni ejecuta herramientas**: `tools_used` y `sources` van
+  vacíos y `data.items` no contiene resultados. La persistencia y la auditoría llegan en
+  H18; las herramientas de consulta, en H17. Por eso `conversation_id` se conserva tal cual
+  pero todavía no recupera historial.
+- Errores: `400 validation_error` (mensaje vacío, demasiado largo o `conversation_id`
+  inválido), `403 not_authenticated` o `csrf_failed`, y `503 agent_unavailable` si el
+  proveedor no está configurado o falla. El detalle interno del fallo nunca se expone.
+
 Se documentarán aquí al implementarse: productos, existencias, movimientos, riesgo,
-pronóstico, proveedores, documentos y agente (H05–H28).
+pronóstico, proveedores, documentos e historial de conversaciones (H05–H28).

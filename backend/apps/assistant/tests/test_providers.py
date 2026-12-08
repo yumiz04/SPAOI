@@ -1,0 +1,83 @@
+import pytest
+from django.test import override_settings
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+from apps.assistant.exceptions import ProviderConfigurationError
+from apps.assistant.providers.base import extract_text
+from apps.assistant.providers.factory import build_provider
+from apps.assistant.providers.fake import FAKE_ANSWER, FakeChatModel
+
+
+def messages():
+    return [SystemMessage(content="Reglas"), HumanMessage(content="Hola")]
+
+
+def test_fake_provider_is_deterministic():
+    provider = build_provider()
+
+    assert provider.name == "fake"
+    assert provider.reply(messages()) == FAKE_ANSWER
+    assert provider.reply(messages()) == FAKE_ANSWER
+
+
+def test_fake_model_is_a_langchain_chat_model():
+    response = FakeChatModel().invoke([HumanMessage(content="Hola")])
+
+    assert response.content == FAKE_ANSWER
+
+
+def test_extract_text_from_plain_content():
+    assert extract_text(AIMessage(content="  respuesta  ")) == "respuesta"
+
+
+def test_extract_text_from_content_blocks():
+    message = AIMessage(
+        content=[
+            {"type": "text", "text": "primera"},
+            {"type": "text", "text": "segunda"},
+        ]
+    )
+
+    assert extract_text(message) == "primera\nsegunda"
+
+
+@override_settings(LLM_PROVIDER="desconocido")
+def test_unknown_provider_raises_configuration_error():
+    with pytest.raises(ProviderConfigurationError):
+        build_provider()
+
+
+@override_settings(LLM_PROVIDER="gemini", GEMINI_API_KEY="")
+def test_gemini_without_key_raises_configuration_error():
+    with pytest.raises(ProviderConfigurationError):
+        build_provider()
+
+
+@override_settings(LLM_PROVIDER="openrouter", OPENROUTER_API_KEY="")
+def test_openrouter_without_key_raises_configuration_error():
+    with pytest.raises(ProviderConfigurationError):
+        build_provider()
+
+
+@override_settings(LLM_PROVIDER="gemini", GEMINI_API_KEY="clave-de-prueba")
+def test_gemini_provider_builds_without_network():
+    provider = build_provider()
+
+    assert provider.name == "gemini"
+    assert provider.model
+
+
+@override_settings(LLM_PROVIDER="openrouter", OPENROUTER_API_KEY="clave-de-prueba")
+def test_openrouter_provider_builds_without_network():
+    provider = build_provider()
+
+    assert provider.name == "openrouter"
+    assert provider.model
+
+
+@override_settings(LLM_PROVIDER="ollama")
+def test_ollama_provider_builds_without_network():
+    provider = build_provider()
+
+    assert provider.name == "ollama"
+    assert provider.model

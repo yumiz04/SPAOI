@@ -11,7 +11,9 @@ H01 completada: repositorio limpio, estructura base y estrategia de ramas. H02 c
 AdventureWorks se restaura al crear el volumen, con diccionario de datos y once consultas de
 referencia. H06 completada: backend Django 5.2 + DRF con autenticación por sesión, CSRF, roles
 y documentación OpenAPI. H07 completada: SPA React + Vite + TypeScript con login, rutas
-protegidas, layout principal y servicio `frontend` en Compose. El prototipo anterior queda
+protegidas, layout principal y servicio `frontend` en Compose. H15 completada: agente
+conversacional mínimo con proveedor LLM intercambiable (`LLM_PROVIDER`), prompt de reglas y
+`POST /api/agent/chat/`; las pruebas usan el proveedor `fake`. El prototipo anterior queda
 archivado en el tag `legacy-v0`.
 
 ## Stack
@@ -70,7 +72,7 @@ docker compose down         # conserva el volumen; `docker compose down -v` borr
 | Servicio | Puerto host | Estado |
 |---|---|---|
 | `db` | 5432 (`DB_PORT`) | PostgreSQL 16 + pgvector, AdventureWorks restaurada, `aw_reader` de solo lectura |
-| `backend` | 8000 (`BACKEND_PORT`) | H06, Django 5.2 + DRF, sesión + CSRF |
+| `backend` | 8000 (`BACKEND_PORT`) | H06 + H15, Django 5.2 + DRF, sesión + CSRF y agente mínimo |
 | `frontend` | 5173 (`FRONTEND_PORT`) | H07, SPA React + Vite con login y rutas protegidas |
 | `ollama` | 11434 | H02, perfil `ollama` |
 
@@ -104,6 +106,9 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
 - Autenticación: `GET /api/auth/csrf/`, `POST /api/auth/login/`, `POST /api/auth/logout/`,
   `GET /api/auth/me/`. Cookies de sesión `HttpOnly` + token CSRF en `X-CSRFToken`; nada en
   `localStorage`. Contrato completo en [docs/api/contrato_api.md](docs/api/contrato_api.md).
+- Agente: `POST /api/agent/chat/` requiere sesión y CSRF. `LLM_PROVIDER` elige
+  `gemini`, `ollama`, `openrouter` o `fake`; por defecto `fake`, que responde sin claves ni
+  cuota. Las herramientas y el historial llegan en H17/H18.
 
 ### Frontend
 
