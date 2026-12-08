@@ -1,0 +1,65 @@
+"""Selectores de existencias y movimientos de inventario.
+
+Las lecturas usan los modelos ``managed = False`` de AdventureWorks; el router
+las dirige al alias de solo lectura ``aw``. Las consultas están acotadas: el
+periodo de movimientos nunca supera ``MAX_MOVEMENT_DAYS`` y las listas se
+paginen en la vista.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, time, timedelta
+
+from django.db.models import QuerySet
+
+from apps.inventory.models import ProductInventory, TransactionHistory
+
+# Cota de seguridad para el periodo de movimientos: un año. El dump histórico
+# abarca 2013-07-31 → 2014-08-03, así que un año cubre todo el rango útil.
+MAX_MOVEMENT_DAYS = 366
+
+
+def list_inventory(
+    *,
+    product_id: int | None = None,
+    location_id: int | None = None,
+) -> QuerySet[ProductInventory]:
+    """Existencias por producto y ubicación.
+
+    Es la foto de ``production.productinventory``: no hay histórico ni fecha de
+    corte, solo ``modified_date``. Se incluyen las filas con cantidad 0 porque
+    son un dato real; un producto sin fila no aparece (no es «stock cero»).
+    """
+    queryset = ProductInventory.objects.select_related("product", "location")
+    if product_id is not None:
+        queryset = queryset.filter(product_id=product_id)
+    if location_id is not None:
+        queryset = queryset.filter(location_id=location_id)
+    return queryset.order_by("product_id", "location_id")
+
+
+def list_movements(
+    *,
+    product_id: int,
+    date_from: date,
+    date_to: date,
+) -> QuerySet[TransactionHistory]:
+    """Movimientos de un producto en un periodo inclusivo.
+
+    ``production.transactionhistory`` no guarda ubicación ni saldo acumulado.
+    El límite superior se trata como día completo: se compara con
+    ``date_to + 1 día`` de forma exclusiva. Las fechas se convierten a
+    ``datetime`` con zona UTC porque la columna del origen es ``timestamp
+    without time zone`` con valores UTC.
+    """
+    start = datetime.combine(date_from, time.min, tzinfo=UTC)
+    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=UTC)
+    return (
+        TransactionHistory.objects.select_related("product")
+        .filter(
+            product_id=product_id,
+            transaction_date__gte=start,
+            transaction_date__lt=end,
+        )
+        .order_by("-transaction_date", "-transaction_id")
+    )

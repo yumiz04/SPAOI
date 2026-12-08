@@ -96,3 +96,14 @@ class TransactionHistory(AdventureWorksModel):
         verbose_name = "transacción de inventario"
         verbose_name_plural = "transacciones de inventario"
         ordering = ["-transaction_date", "transaction_id"]
+
+    @property
+    def direction(self) -> str:
+        """Dirección del efecto en inventario: ``salida`` o ``entrada``.
+
+        ``quantity`` siempre es positiva; la dirección se deduce del tipo de
+        transacción (venta = salida; compra y orden de trabajo = entrada).
+        """
+        if self.transaction_type == self.TransactionType.SALE:
+            return "salida"
+        return "entrada"
