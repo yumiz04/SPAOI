@@ -1,8 +1,8 @@
 """Proveedores de embeddings intercambiables con ``EMBEDDING_PROVIDER`` (H19).
 
-- ``local``: vectores deterministas por *hashing* de términos y bigramas. No usa
-  red, claves ni modelos descargados; sirve para desarrollo y pruebas y captura
-  coincidencias léxicas, no sinónimos.
+- ``local``: vectores deterministas por *hashing* de raíces de palabras (sin
+  palabras vacías) y bigramas. No usa red, claves ni modelos descargados; sirve
+  para desarrollo y pruebas y captura coincidencias léxicas, no sinónimos.
 - ``ollama``: modelo de embeddings servido por Ollama (``OLLAMA_EMBEDDING_MODEL``).
 - ``gemini``: API de Gemini (``GEMINI_EMBEDDING_MODEL``) con 768 dimensiones.
 
@@ -63,12 +63,34 @@ def _checked(vectors: list[list[float]], expected: int) -> list[list[float]]:
     return [_normalize([float(value) for value in vector]) for vector in vectors]
 
 
+# Palabras vacías (español e inglés) que no distinguen un tema de otro.
+STOPWORDS = frozenset(
+    """
+    a al algo algun alguna algunas alguno algunos ante antes aqui asi aun bajo bien cada como
+    con contra cual cuales cuando cuanto cuantos cuantas de del desde donde dos el ella ellas
+    ellos en entre era eran es esa esas ese eso esos esta estan estas este esto estos fue fueron
+    ha han hasta hay la las le les lo los mas me mi mientras muy no nos o otra otras otro otros
+    para pero poco por porque que quien quienes se sea segun ser si sin sobre solo son su sus
+    tambien tan tanto te tiene tienen todo todos tu un una unas uno unos usted ya y
+    an and are as at be by for from how in is it of on or that the this to was what when which
+    who with
+    """.split()
+)
+
+# Longitud de la raíz: une variantes como «caducidad» / «caducar» o «alerta» / «alertas».
+STEM_LENGTH = 5
+
+
 def terms(text: str) -> list[str]:
-    """Palabras en minúsculas y sin acentos, más bigramas consecutivos."""
+    """Raíces sin acentos ni palabras vacías, más bigramas de raíces consecutivas."""
     plain = unicodedata.normalize("NFKD", text.lower())
     plain = "".join(char for char in plain if not unicodedata.combining(char))
-    words = [word for word in _WORD.findall(plain) if len(word) > 1]
-    return words + [f"{a} {b}" for a, b in zip(words, words[1:], strict=False)]
+    stems = [
+        word[:STEM_LENGTH]
+        for word in _WORD.findall(plain)
+        if len(word) > 1 and word not in STOPWORDS
+    ]
+    return stems + [f"{a} {b}" for a, b in zip(stems, stems[1:], strict=False)]
 
 
 class LocalHashingEmbeddings:

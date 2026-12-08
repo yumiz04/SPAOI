@@ -145,3 +145,31 @@ class ConsultarLotesArgs(ToolArgs):
         description="Estado calculado con el umbral EXPIRY_ALERT_DAYS.",
     )
     limite: int = Limit
+
+
+MAX_POLICY_FRAGMENTS = 10
+DEFAULT_POLICY_FRAGMENTS = 4
+
+
+class BuscarPoliticasArgs(ToolArgs):
+    consulta: str = Field(
+        min_length=3,
+        max_length=500,
+        description=(
+            "Pregunta o tema a buscar en las políticas y documentos cargados, en lenguaje "
+            "natural (por ejemplo «umbral de alerta de caducidad»)."
+        ),
+    )
+    limite: int = Field(
+        default=DEFAULT_POLICY_FRAGMENTS,
+        ge=1,
+        le=MAX_POLICY_FRAGMENTS,
+        description=f"Máximo de fragmentos a devolver (1–{MAX_POLICY_FRAGMENTS}).",
+    )
+
+    @model_validator(mode="after")
+    def _not_blank(self) -> BuscarPoliticasArgs:
+        self.consulta = self.consulta.strip()
+        if len(self.consulta) < 3:
+            raise ValueError("consulta debe tener al menos 3 caracteres.")
+        return self

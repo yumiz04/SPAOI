@@ -20,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 from . import operational
 from .result import ToolResult, page
 from .schemas import (
+    BuscarPoliticasArgs,
     BuscarProductosArgs,
     ConsultarExistenciasArgs,
     ConsultarLotesArgs,
@@ -121,6 +122,18 @@ TOOLS: tuple[ToolSpec, ...] = (
         handler=operational.consultar_lotes,
         fuente="SPAOI · app.app_lote",
     ),
+    ToolSpec(
+        name="buscar_politicas_inventario",
+        description=(
+            "Busca en las políticas, procedimientos y definiciones de indicadores cargados "
+            "por los administradores (RAG). Úsala para preguntas sobre reglas, criterios o "
+            "definiciones, no para datos operativos. Devuelve fragmentos con una 'referencia' "
+            "(documento, versión, fragmento y página) que debes citar."
+        ),
+        schema=BuscarPoliticasArgs,
+        handler=operational.buscar_politicas_inventario,
+        fuente=operational.POLICY_SOURCE,
+    ),
 )
 
 TOOLS_BY_NAME = {spec.name: spec for spec in TOOLS}
@@ -166,11 +179,13 @@ def run_tool(name: str, arguments: dict[str, Any] | None) -> ToolResult:
         total,
         (time.perf_counter() - started) * 1000,
     )
+    # Una herramienta puede concretar la fuente (p. ej. los documentos citados).
+    fuente = extra.pop("fuente", None) or spec.fuente
     return ToolResult(
         ok=True,
         data=page(rows, total=total, notas=notas, **extra),
         filtros=filtros,
-        fuente=spec.fuente,
+        fuente=fuente,
     )
 
 
