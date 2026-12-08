@@ -1,0 +1,77 @@
+"""Construcción del proveedor LLM a partir de `LLM_PROVIDER`."""
+
+from __future__ import annotations
+
+from django.conf import settings
+
+from apps.assistant.exceptions import ProviderConfigurationError
+from apps.assistant.providers.base import LangChainProvider, LLMProvider
+from apps.assistant.providers.fake import FakeChatModel
+
+SUPPORTED_PROVIDERS = ("gemini", "ollama", "openrouter", "fake")
+
+
+def build_provider() -> LLMProvider:
+    """Devuelve el proveedor configurado en `settings.LLM_PROVIDER`.
+
+    Las importaciones de cada integración son perezosas: un proveedor mal
+    configurado no debe impedir que el resto de la aplicación arranque.
+    """
+    name = settings.LLM_PROVIDER
+
+    if name == "fake":
+        return LangChainProvider(name="fake", model="fake", chat_model=FakeChatModel())
+
+    if name == "gemini":
+        if not settings.GEMINI_API_KEY:
+            raise ProviderConfigurationError("Falta GEMINI_API_KEY para el proveedor gemini.")
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        return LangChainProvider(
+            name="gemini",
+            model=settings.GEMINI_MODEL,
+            chat_model=ChatGoogleGenerativeAI(
+                model=settings.GEMINI_MODEL,
+                google_api_key=settings.GEMINI_API_KEY,
+                temperature=settings.LLM_TEMPERATURE,
+                max_output_tokens=settings.LLM_MAX_TOKENS,
+            ),
+        )
+
+    if name == "openrouter":
+        if not settings.OPENROUTER_API_KEY:
+            raise ProviderConfigurationError(
+                "Falta OPENROUTER_API_KEY para el proveedor openrouter."
+            )
+        from langchain_openai import ChatOpenAI
+
+        return LangChainProvider(
+            name="openrouter",
+            model=settings.OPENROUTER_MODEL,
+            chat_model=ChatOpenAI(
+                model=settings.OPENROUTER_MODEL,
+                api_key=settings.OPENROUTER_API_KEY,
+                base_url=settings.OPENROUTER_BASE_URL,
+                temperature=settings.LLM_TEMPERATURE,
+                max_tokens=settings.LLM_MAX_TOKENS,
+                timeout=60,
+            ),
+        )
+
+    if name == "ollama":
+        from langchain_ollama import ChatOllama
+
+        return LangChainProvider(
+            name="ollama",
+            model=settings.OLLAMA_MODEL,
+            chat_model=ChatOllama(
+                model=settings.OLLAMA_MODEL,
+                base_url=settings.OLLAMA_BASE_URL,
+                temperature=settings.LLM_TEMPERATURE,
+                num_predict=settings.LLM_MAX_TOKENS,
+            ),
+        )
+
+    raise ProviderConfigurationError(
+        f"LLM_PROVIDER no soportado: {name}. Valores válidos: {', '.join(SUPPORTED_PROVIDERS)}."
+    )

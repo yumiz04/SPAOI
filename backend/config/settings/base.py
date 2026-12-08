@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "apps.core",
     "apps.accounts",
+    "apps.assistant",
 ]
 
 MIDDLEWARE = [
@@ -126,6 +127,21 @@ CSRF_TRUSTED_ORIGINS = env_list(
     "http://localhost:5173,http://127.0.0.1:5173",
 )
 CSRF_FAILURE_VIEW = "apps.core.csrf.csrf_failure"
+
+# --- Agente y proveedor LLM ---------------------------------------------
+# `fake` es determinista y no consume cuota; es el valor por defecto para que
+# el stack funcione sin claves. Los entornos reales eligen `gemini`, `ollama`
+# u `openrouter` mediante LLM_PROVIDER. Ninguna clave sale del backend.
+LLM_PROVIDER = env("LLM_PROVIDER", "fake").strip().lower()
+LLM_TEMPERATURE = float(env("LLM_TEMPERATURE", "0"))
+LLM_MAX_TOKENS = int(env("AGENT_MAX_TOKENS", "4000"))
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3.8-flash")
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+OPENROUTER_MODEL = env("OPENROUTER_MODEL", "openrouter/auto")
+OPENROUTER_BASE_URL = env("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", "http://ollama:11434")
+OLLAMA_MODEL = env("OLLAMA_MODEL", "qwen3:8b")
 
 # --- Django REST Framework ----------------------------------------------
 REST_FRAMEWORK = {
