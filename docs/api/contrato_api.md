@@ -719,6 +719,11 @@ Respuesta `200`:
   desde H21, `evaluar_reglas_negocio`.
   Sus argumentos se validan con Pydantic (identificadores ≥ 1, `limite` 1–50 con 20 por defecto, periodos de como máximo 366 días,
   sin argumentos desconocidos).
+- **Pista de intención (H22).** Antes de llamar al modelo, un clasificador Naive Bayes estima
+  la intención del mensaje (existencias, ventas, compras, riesgo o documental). Si su
+  probabilidad es ≥ 0.6, se añade al prompt de sistema como pista para elegir herramientas;
+  nunca se responde con ella. No cambia la solicitud ni la respuesta de este endpoint (ver
+  `docs/ai-evaluation/clasificador_intencion.md`).
 - `data.items` contiene una entrada por llamada, en orden:
 
   ```json

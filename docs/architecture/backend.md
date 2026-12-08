@@ -434,3 +434,24 @@ la prueba.
 
 **No incluye** la persistencia de alertas a partir de los hallazgos, notificaciones,
 interfaz de reglas en el frontend, lógica difusa de riesgo (H22) ni pronósticos.
+
+## Alcance de H22
+
+Clasificador bayesiano de intención en `apps/reasoning` (supuestos, probabilidades y métricas
+en `docs/ai-evaluation/clasificador_intencion.md`):
+
+- `intent.py`: Naive Bayes multinomial sin dependencias externas (Laplace α = 1, raíces de 5
+  letras sin acentos ni palabras vacías), regla base por palabras clave y métricas de exactitud
+  y matriz de confusión.
+- `data/intenciones.csv`: 176 consultas etiquetadas en cinco intenciones (existencias, ventas,
+  compras, riesgo y documental), separadas en entrenamiento (126) y prueba (50).
+- `services.py`: `classify_intent` y `routing_hint`. La pista solo se emite con probabilidad
+  ≥ 0.6 y sugiere herramientas.
+- `apps/assistant/services.py::system_prompt_for` añade la pista al final del prompt de
+  sistema. El prompt indica que solo sirve para elegir herramientas y nunca sustituye los datos.
+- Comando `python manage.py evaluate_intent_classifier [--terms N]`.
+
+Pruebas en `apps/reasoning/tests/test_intent.py` y `apps/assistant/tests/test_service.py`.
+
+**No incluye** endpoints nuevos, la persistencia de la intención en la auditoría ni el
+reentrenamiento con conversaciones reales.

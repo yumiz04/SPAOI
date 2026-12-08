@@ -143,6 +143,13 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   mínimo y orden de compra atrasada) y `GET /api/rules/findings/` devuelve sus hallazgos por
   severidad; `fecha_referencia` fija el corte (los datos son de 2011–2014). El agente usa el
   mismo motor con `evaluar_reglas_negocio`. Detalle en `docs/architecture/reglas_negocio.md`.
+- Intención bayesiana (H22): un clasificador Naive Bayes estima si la consulta es de
+  existencias, ventas, compras, riesgo o documental y se lo pasa al agente como pista para
+  elegir herramientas (nunca como dato). Compáralo con la regla base con:
+
+  ```bash
+  docker compose exec backend python manage.py evaluate_intent_classifier --terms 8
+  ```
 
 ### Frontend
 

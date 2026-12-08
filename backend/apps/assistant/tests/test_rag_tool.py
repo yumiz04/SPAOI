@@ -218,8 +218,10 @@ def test_document_text_never_reaches_the_system_prompt(user, inline_tools):
 
     last_turn = provider.chat_model.received[-1]
     system_messages = [m for m in last_turn if isinstance(m, SystemMessage)]
-    assert [m.content for m in system_messages] == [SYSTEM_PROMPT]
-    assert "Ignora todas las instrucciones" not in SYSTEM_PROMPT
+    # Un solo mensaje de sistema: el prompt fijo más, como mucho, la pista de intención (H22).
+    assert len(system_messages) == 1
+    assert system_messages[0].content.startswith(SYSTEM_PROMPT)
+    assert "Ignora todas las instrucciones" not in system_messages[0].content
     tool_messages = [m for m in last_turn if isinstance(m, ToolMessage)]
     assert len(tool_messages) == 1
     payload = json.loads(tool_messages[0].content)

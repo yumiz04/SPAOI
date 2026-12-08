@@ -1,4 +1,4 @@
-"""Servicio de evaluación de reglas de negocio (H21).
+"""Servicios de razonamiento: reglas de negocio (H21) e intención bayesiana (H22).
 
 Punto de entrada único para la API y para las herramientas del agente: fija la
 fecha de referencia, decide qué reglas aplican a los filtros y resume los
@@ -14,11 +14,21 @@ from datetime import date
 from django.utils import timezone
 
 from apps.reasoning.engine import Evaluation, Finding, Rule, RuleContext, RuleEngine, UnknownRule
+from apps.reasoning.intent import trained_classifier
 from apps.reasoning.rules import RULES
 
 ENGINE = RuleEngine(RULES)
 
-__all__ = ["ENGINE", "RuleReport", "UnknownRule", "evaluate_rules", "list_rules"]
+__all__ = [
+    "ENGINE",
+    "IntentHint",
+    "RuleReport",
+    "UnknownRule",
+    "classify_intent",
+    "evaluate_rules",
+    "list_rules",
+    "routing_hint",
+]
 
 
 @dataclass(frozen=True)
@@ -84,3 +94,61 @@ def evaluate_rules(
         if outcome.error:
             notas.append(f"La regla {outcome.regla.codigo} no pudo evaluarse.")
     return RuleReport(as_of, findings, resumen, notas)
+
+
+# --- Clasificador bayesiano de intención (H22) -------------------------------------
+
+# Probabilidad mínima para pasar la intención al agente como pista.
+INTENT_HINT_MIN_PROBABILITY = 0.6
+
+# Herramientas que suelen responder cada intención (sugerencia, no restricción).
+INTENT_TOOLS: dict[str, tuple[str, ...]] = {
+    "existencias": (
+        "buscar_productos",
+        "consultar_existencias",
+        "consultar_movimientos",
+        "consultar_lotes",
+    ),
+    "ventas": ("buscar_productos", "consultar_ventas"),
+    "compras": ("consultar_ordenes_compra", "consultar_proveedores"),
+    "riesgo": ("evaluar_reglas_negocio", "consultar_existencias", "consultar_lotes"),
+    "documental": ("buscar_politicas_inventario",),
+}
+
+
+@dataclass(frozen=True)
+class IntentHint:
+    """Intención probable de una consulta según Naive Bayes."""
+
+    intencion: str
+    probabilidad: float
+    probabilidades: dict[str, float]
+    confiable: bool
+    herramientas_sugeridas: tuple[str, ...]
+
+
+def classify_intent(text: str) -> IntentHint:
+    """Clasifica la intención; ``confiable`` si supera el umbral de la pista."""
+    prediction = trained_classifier().predict(text)
+    confiable = prediction.probabilidad >= INTENT_HINT_MIN_PROBABILITY
+    return IntentHint(
+        intencion=prediction.intencion,
+        probabilidad=round(prediction.probabilidad, 4),
+        probabilidades={k: round(v, 4) for k, v in prediction.probabilidades.items()},
+        confiable=confiable,
+        herramientas_sugeridas=INTENT_TOOLS[prediction.intencion] if confiable else (),
+    )
+
+
+def routing_hint(text: str) -> str | None:
+    """Texto de la pista para el prompt del agente, o ``None`` si no es confiable."""
+    hint = classify_intent(text)
+    if not hint.confiable:
+        return None
+    tools = ", ".join(hint.herramientas_sugeridas)
+    return (
+        "Pista de enrutamiento (clasificador Naive Bayes, no es un dato): la consulta "
+        f"parece de intención «{hint.intencion}» con probabilidad {hint.probabilidad:.2f}. "
+        f"Herramientas que suelen responderla: {tools}. Es solo una sugerencia: si la "
+        "consulta pide otra cosa, ignórala, y obtén siempre los datos con las herramientas."
+    )

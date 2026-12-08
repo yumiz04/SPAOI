@@ -36,6 +36,7 @@ from apps.assistant.prompts import SYSTEM_PROMPT
 from apps.assistant.providers.base import LLMProvider, extract_text
 from apps.assistant.providers.factory import build_provider
 from apps.assistant.tools import build_tools
+from apps.reasoning.services import routing_hint
 
 logger = logging.getLogger(__name__)
 
@@ -135,16 +136,32 @@ class AgentService:
 
     @staticmethod
     def _plain_messages(message: str) -> list[BaseMessage]:
-        return [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=message)]
+        return [SystemMessage(content=system_prompt_for(message)), HumanMessage(content=message)]
 
     @staticmethod
     def _run_agent(chat_model: BaseChatModel, message: str) -> _Trace:
-        agent = create_agent(model=chat_model, tools=build_tools(), system_prompt=SYSTEM_PROMPT)
+        agent = create_agent(
+            model=chat_model, tools=build_tools(), system_prompt=system_prompt_for(message)
+        )
         state = agent.invoke(
             {"messages": [HumanMessage(content=message)]},
             {"recursion_limit": MAX_AGENT_STEPS},
         )
         return _trace_from_messages(state["messages"])
+
+
+def system_prompt_for(message: str) -> str:
+    """Prompt del sistema más la pista bayesiana de intención (H22), si es confiable.
+
+    La pista solo orienta la elección de herramientas: el prompt sigue exigiendo
+    obtener los datos con ellas. Si el clasificador falla, se responde sin pista.
+    """
+    try:
+        hint = routing_hint(message)
+    except Exception as exc:  # noqa: BLE001 - la pista es opcional
+        logger.warning("Clasificador de intención no disponible (%s).", type(exc).__name__)
+        return SYSTEM_PROMPT
+    return f"{SYSTEM_PROMPT}\n{hint}" if hint else SYSTEM_PROMPT
 
 
 def _title_from(message: str) -> str:

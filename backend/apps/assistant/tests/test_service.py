@@ -87,3 +87,35 @@ def test_service_maps_configuration_error_to_agent_unavailable(monkeypatch):
 
     with pytest.raises(AgentUnavailable):
         AgentService().chat(message="Hola")
+
+
+def test_confident_intent_hint_is_appended_to_the_system_prompt():
+    provider = RecordingProvider()
+
+    AgentService(provider=provider).chat(message="¿Qué proveedores están inactivos?")
+
+    system = provider.messages[0].content
+    assert system.startswith(SYSTEM_PROMPT)
+    assert "Pista de enrutamiento" in system
+    assert "«compras»" in system
+    assert "consultar_proveedores" in system
+    # La consulta del usuario viaja intacta: la pista nunca la sustituye.
+    assert provider.messages[1].content == "¿Qué proveedores están inactivos?"
+
+
+def test_agent_answers_without_hint_if_the_classifier_fails(monkeypatch):
+    def broken(message):
+        raise RuntimeError("clasificador roto")
+
+    monkeypatch.setattr("apps.assistant.services.routing_hint", broken)
+    provider = RecordingProvider()
+
+    result = AgentService(provider=provider).chat(message="¿Qué proveedores están inactivos?")
+
+    assert result.answer == "respuesta"
+    assert provider.messages[0].content == SYSTEM_PROMPT
+
+
+def test_system_prompt_limits_the_hint_to_tool_selection():
+    assert "Pista de enrutamiento" in SYSTEM_PROMPT
+    assert "úsala sólo para elegir herramientas" in SYSTEM_PROMPT
