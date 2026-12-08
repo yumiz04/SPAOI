@@ -9,8 +9,9 @@ ejecuta decisiones operativas.
 H01 completada: repositorio limpio, estructura base y estrategia de ramas. H02 completada:
 `compose.yaml` levanta PostgreSQL 16 + pgvector y el perfil opcional de Ollama. H04 completada:
 AdventureWorks se restaura al crear el volumen, con diccionario de datos y once consultas de
-referencia. Los servicios `backend` y `frontend` llegan en H06 y H07. El prototipo anterior
-queda archivado en el tag `legacy-v0`.
+referencia. H06 completada: backend Django 5.2 + DRF con autenticación por sesión, CSRF, roles
+y documentación OpenAPI. El servicio `frontend` llega en H07. El prototipo anterior queda
+archivado en el tag `legacy-v0`.
 
 ## Stack
 
@@ -42,6 +43,8 @@ herramientas del agente llaman a `selectors`/`services`, nunca al ORM ni a SQL.
 
 - [Guía de desarrollo](docs/GUIA_DESARROLLO.md)
 - [Especificación funcional](docs/Especificacion_Sistema_Inteligente_Inventarios.md)
+- [Contrato de la API](docs/api/contrato_api.md)
+- [Arquitectura del backend](docs/architecture/backend.md)
 - [Diccionario de datos de AdventureWorks](docs/database/diccionario_datos.md)
 - [Consultas de referencia de los 11 casos de uso](database/scripts/referencia/README.md)
 - [Backlog del equipo](docs/backlog/BACKLOG.md)
@@ -55,7 +58,7 @@ locales; `.env` está ignorado por Git.
 
 ```bash
 cp .env.example .env        # PowerShell: Copy-Item .env.example .env
-docker compose up -d db
+docker compose up -d db backend
 docker compose ps
 docker compose exec db psql -U app_user -d inventory -c "\dx"
 docker compose exec db psql -U app_user -d inventory -c "SELECT count(*) FROM sales.salesorderheader;"
@@ -65,9 +68,9 @@ docker compose down         # conserva el volumen; `docker compose down -v` borr
 | Servicio | Puerto host | Estado |
 |---|---|---|
 | `db` | 5432 (`DB_PORT`) | PostgreSQL 16 + pgvector, AdventureWorks restaurada, `aw_reader` de solo lectura |
-| `ollama` | 11434 | H02, perfil `ollama` |
-| `backend` | 8000 | H06 |
+| `backend` | 8000 (`BACKEND_PORT`) | H06, Django 5.2 + DRF, sesión + CSRF |
 | `frontend` | 5173 | H07 |
+| `ollama` | 11434 | H02, perfil `ollama` |
 
 Al inicializar el volumen, `database/scripts/init/` crea la extensión `vector`, restaura
 AdventureWorks desde `database/adventureworks/adventureworks.dump` y crea el usuario
@@ -79,6 +82,24 @@ AdventureWorks se consulta con `aw_reader` (solo `SELECT`); `app_user` es el usu
 aplicación y de las migraciones de Django. Las credenciales de desarrollo por defecto
 (`change_me`) sirven sólo en local y se cambian en `.env`.
 
+### Backend
+
+El contenedor `backend` aplica las migraciones y crea los roles (`administrador`,
+`encargado`, `analista`) al arrancar. Para entrar al admin y probar el login:
+
+```bash
+docker compose exec backend python manage.py createsuperuser
+docker compose exec backend python manage.py setup_roles   # idempotente
+docker compose exec backend pytest
+docker compose exec backend ruff check . && docker compose exec backend ruff format --check .
+```
+
+- API: <http://localhost:8000/api/> · Swagger: <http://localhost:8000/api/docs/> · esquema:
+  <http://localhost:8000/api/schema/> · admin: <http://localhost:8000/admin/>.
+- Autenticación: `GET /api/auth/csrf/`, `POST /api/auth/login/`, `POST /api/auth/logout/`,
+  `GET /api/auth/me/`. Cookies de sesión `HttpOnly` + token CSRF en `X-CSRFToken`; nada en
+  `localStorage`. Contrato completo en [docs/api/contrato_api.md](docs/api/contrato_api.md).
+
 LLM local (opcional):
 
 ```bash
@@ -86,8 +107,8 @@ docker compose --profile ollama up -d
 ```
 
 Descarga `OLLAMA_MODEL` (por defecto `qwen3:8b`) en el volumen `ollama_models`; solo la
-primera vez. `docker compose up --build` con `backend` y `frontend` funcionará cuando
-existan H06 y H07.
+primera vez. `docker compose up --build` levantará el stack completo cuando exista el
+servicio `frontend` (H07).
 
 ## Ramas y commits
 
