@@ -15,6 +15,7 @@ frontend/
 │   ├── app/             # App (rutas), providers, queryClient, theme
 │   ├── components/      # componentes compartidos (FullPageLoader)
 │   ├── features/
+│   │   ├── assistant/   # chat, Markdown, historial de conversaciones
 │   │   ├── auth/        # api, AuthProvider, rutas protegidas, LoginForm
 │   │   └── layout/      # AppLayout, SideMenu, UserMenu
 │   ├── pages/           # páginas delgadas (login, dashboard, 404, ...)
@@ -54,7 +55,8 @@ Convenciones:
 |---|---|---|
 | `/login` | Sólo anónimos | Formulario de inicio de sesión |
 | `/dashboard` | Sesión | Página inicial; las métricas llegan en H12–H14 |
-| `/products`, `/inventory`, `/movements`, `/sales`, `/purchases`, `/suppliers`, `/risks`, `/lots`, `/assistant` | Sesión | Marcadores «Próximamente» hasta su historia |
+| `/products`, `/inventory`, `/movements`, `/sales`, `/purchases`, `/suppliers`, `/risks`, `/lots` | Sesión | Marcadores «Próximamente» hasta su historia |
+| `/assistant` | Sesión | Chat con el asistente, respuestas en Markdown e historial de conversaciones |
 | `/admin` | Sesión + rol `administrador` (o superusuario) | Administración, pendiente de H-futuras |
 | `*` | Público | 404 |
 
@@ -95,6 +97,16 @@ Casos cubiertos (H07):
 - `apiClient`: `X-CSRFToken` desde cookie o endpoint, lecturas sin CSRF, envelope de error y
   respuestas `204`.
 
+Casos cubiertos (H16):
+
+- estado vacío del chat y aviso cuando el historial persistente aún no existe;
+- envío de mensaje con `POST /api/agent/chat/`, conversación reutilizada en el segundo envío;
+- Markdown con tablas escapando HTML, chips de herramientas y lista de fuentes;
+- indicador de carga mientras el agente responde y composer deshabilitado;
+- error `agent_unavailable` con el texto conservado para reintentar;
+- historial desde `/api/agent/conversations/`, carga del detalle y error con reintento;
+- «Nueva» limpia el hilo activo.
+
 ## Comandos
 
 ```bash
@@ -128,3 +140,15 @@ Incluye el proyecto React + Vite + TS, el cliente HTTP con sesión y CSRF, login
 protegidas, layout principal, pruebas del flujo y el servicio de Compose. **No incluye** datos
 operativos de dashboard/inventario (H12–H14), gestión de usuarios, permisos de dominio ni
 despliegue (H30).
+
+## Alcance de H16
+
+Incluye la vista `/assistant`: lista de mensajes, composer con Enter/Mayús+Enter, indicador de
+carga, respuestas en Markdown (tablas GFM) con herramientas y fuentes, y panel de historial
+contra `/api/agent/conversations/`. Las conversaciones enviadas en la sesión se conservan en
+memoria para poder seguir el hilo aunque la persistencia todavía no exista.
+
+El detalle de una conversación se solicita a `/api/agent/conversations/{id}/`; ambos recursos
+pertenecen a la persistencia de H18. Mientras no estén disponibles, el panel muestra un aviso
+y no bloquea el chat. **No incluye** la ejecución real de herramientas (H17), la persistencia
+y auditoría del backend (H18), RAG (H19–H20) ni el motor de reglas y Bayes (H21–H22).

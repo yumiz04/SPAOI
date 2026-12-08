@@ -3,6 +3,7 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute'
 import { PublicOnlyRoute } from '../features/auth/PublicOnlyRoute'
 import { RequireRole } from '../features/auth/RequireRole'
 import { AppLayout } from '../features/layout/AppLayout'
+import { AssistantPage } from '../pages/AssistantPage'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { LoginPage } from '../pages/LoginPage'
@@ -91,15 +92,7 @@ export function App() {
               />
             }
           />
-          <Route
-            path="/assistant"
-            element={
-              <ComingSoonPage
-                title="Asistente"
-                description="El asistente conversacional se habilitará en una historia posterior."
-              />
-            }
-          />
+          <Route path="/assistant" element={<AssistantPage />} />
 
           <Route element={<RequireRole roles={['administrador']} />}>
             <Route
