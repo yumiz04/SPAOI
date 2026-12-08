@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/agent/", include("apps.assistant.urls")),
     path("api/documents/", include("apps.documents.urls")),
     path("api/rules/", include("apps.reasoning.urls")),
+    path("api/dashboard/", include("apps.dashboard.urls")),
     path("api/", include("apps.catalog.urls")),
     path("api/", include("apps.inventory.urls")),
     path("api/", include("apps.sales.urls")),

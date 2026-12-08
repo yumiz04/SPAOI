@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 
-from django.db.models import F, QuerySet, Sum
+from django.db.models import Count, F, Q, QuerySet, Sum
 
 from apps.catalog.models import Product
 from apps.inventory.models import Location, ProductInventory, TransactionHistory
@@ -101,3 +101,17 @@ def products_below_safety_stock(*, product_id: int | None = None) -> QuerySet[Pr
         .filter(total_quantity__lt=F("safety_stock_level"))
         .order_by("total_quantity", "product_id")
     )
+
+
+def inventory_totals() -> dict[str, int]:
+    """Totales de la foto actual de ``productinventory`` para el dashboard.
+
+    ``unidades`` suma todas las filas; ``productos`` y ``ubicaciones`` cuentan
+    los distintos con al menos una unidad.
+    """
+    totals = ProductInventory.objects.aggregate(
+        unidades=Sum("quantity"),
+        productos=Count("product_id", distinct=True, filter=Q(quantity__gt=0)),
+        ubicaciones=Count("location_id", distinct=True, filter=Q(quantity__gt=0)),
+    )
+    return {key: int(value or 0) for key, value in totals.items()}

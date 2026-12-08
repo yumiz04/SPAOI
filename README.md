@@ -139,6 +139,9 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```bash
   docker compose exec backend python manage.py load_base_documents
   ```
+- Dashboard (H14): `/dashboard` muestra los KPIs consolidados de `GET /api/dashboard/summary/`,
+  las alertas de caducidad pendientes, los productos en riesgo alto y las órdenes de compra
+  pendientes. Cada valor indica si es Histórico, Cálculo o Pronóstico.
 - Motor de reglas (H21): `GET /api/rules/` lista las reglas (lote vencido, existencia bajo
   mínimo y orden de compra atrasada) y `GET /api/rules/findings/` devuelve sus hallazgos por
   severidad; `fecha_referencia` fija el corte (los datos son de 2011–2014). El agente usa el

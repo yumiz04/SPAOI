@@ -1,4 +1,5 @@
 import type { Category, ProductDetail, ProductListItem } from '../features/catalog/types'
+import type { DashboardSummary } from '../features/dashboard/api'
 import type { InventoryRow, LocationRef } from '../features/inventory/types'
 import type { Lot } from '../features/lots/api'
 import type { Movement } from '../features/movements/api'
@@ -239,8 +240,92 @@ function lot(overrides: Partial<Lot>): Lot {
 }
 
 export const LOTS: Lot[] = [
-  lot({ id: 1, lot_code: 'DEMO-870-07-A', expires_at: '2026-12-06T00:00:00Z', days_to_expiry: -2, expiry_status: 'caducado', quantity: 3 }),
+  lot({
+    id: 1,
+    lot_code: 'DEMO-870-07-A',
+    expires_at: '2026-12-06T00:00:00Z',
+    days_to_expiry: -2,
+    expiry_status: 'caducado',
+    quantity: 3,
+  }),
   lot({ id: 2 }),
-  lot({ id: 3, lot_code: 'DEMO-776-60-A', location: { id: 60, name: 'Final Assembly' }, expires_at: '2027-01-27T00:00:00Z', days_to_expiry: 50, expiry_status: 'vigente', quantity: 8 }),
-  lot({ id: 4, lot_code: 'DEMO-853-07-A', product: null, expires_at: null, days_to_expiry: null, expiry_status: 'sin_caducidad', quantity: 20 }),
+  lot({
+    id: 3,
+    lot_code: 'DEMO-776-60-A',
+    location: { id: 60, name: 'Final Assembly' },
+    expires_at: '2027-01-27T00:00:00Z',
+    days_to_expiry: 50,
+    expiry_status: 'vigente',
+    quantity: 8,
+  }),
+  lot({
+    id: 4,
+    lot_code: 'DEMO-853-07-A',
+    product: null,
+    expires_at: null,
+    days_to_expiry: null,
+    expiry_status: 'sin_caducidad',
+    quantity: 20,
+  }),
 ]
+
+/** Resumen del dashboard sin evaluaciones de riesgo (H14). */
+export const DASHBOARD_SUMMARY: DashboardSummary = {
+  generated_at: '2026-12-08T10:00:00Z',
+  reference_date: '2026-12-08',
+  kpis: [
+    {
+      key: 'units_in_stock',
+      label: 'Unidades en existencia',
+      value: 335974,
+      kind: 'calculo',
+      description: 'Suma de las existencias actuales de todas las ubicaciones.',
+      source: 'AdventureWorks · production.productinventory',
+    },
+    {
+      key: 'high_risk_products',
+      label: 'Productos en riesgo alto',
+      value: null,
+      kind: 'calculo',
+      description: 'Pares producto–ubicación cuya evaluación de riesgo más reciente es alta.',
+      source: 'SPAOI · app.app_evaluacion_riesgo',
+    },
+    {
+      key: 'pending_purchase_orders',
+      label: 'Órdenes de compra abiertas',
+      value: 237,
+      kind: 'calculo',
+      description: 'Órdenes en estado pendiente o aprobada.',
+      source: 'AdventureWorks · purchasing.purchaseorderheader',
+    },
+  ],
+  expiry_alerts: {
+    kind: 'calculo',
+    total: 2,
+    by_severity: { baja: 0, media: 1, alta: 0, critica: 1 },
+    results: [
+      {
+        id: 12,
+        product: { id: 870, product_number: 'WB-H098', name: 'Water Bottle - 30 oz.' },
+        location: { id: 7, name: 'Finished Goods Storage' },
+        severity: 'critica',
+        message: 'El lote L-01 caduca hoy.',
+        created_at: '2026-12-08T09:00:00Z',
+      },
+      {
+        id: 11,
+        product: { id: 853, product_number: 'TG-W091-M', name: "Women's Tights, M" },
+        location: { id: 60, name: null },
+        severity: 'media',
+        message: 'El lote L-02 caduca en 20 días.',
+        created_at: '2026-12-07T09:00:00Z',
+      },
+    ],
+  },
+  high_risk: { kind: 'calculo', available: false, total: null, results: [] },
+  pending_purchase_orders: {
+    kind: 'historico',
+    total: 237,
+    results: [PURCHASE_ORDERS[0]],
+  },
+}

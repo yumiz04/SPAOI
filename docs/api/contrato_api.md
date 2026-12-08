@@ -901,6 +901,74 @@ ejemplo, tras cambiar de proveedor o si la carga falló) y devuelve el documento
 atómico: si el proveedor falla responde `503 indexing_unavailable` y el documento conserva sus
 fragmentos y estado anteriores. Reindexar una versión antigua no la vuelve vigente.
 
+### `GET /api/dashboard/summary/`
+
+Resumen del panel principal (H14). Exige sesión (`403 not_authenticated` sin ella) y no tiene
+parámetros. Cada KPI y cada panel indican su `kind`: `historico` (dato registrado en
+AdventureWorks), `calculo` (agregado o evaluación del sistema) o `pronostico`.
+
+```json
+{
+  "generated_at": "2026-12-08T10:00:00Z",
+  "reference_date": "2026-12-08",
+  "kpis": [
+    {
+      "key": "units_in_stock",
+      "label": "Unidades en existencia",
+      "value": 335974,
+      "kind": "calculo",
+      "description": "Suma de las existencias actuales de todas las ubicaciones.",
+      "source": "AdventureWorks · production.productinventory"
+    }
+  ],
+  "expiry_alerts": {
+    "kind": "calculo",
+    "total": 2,
+    "by_severity": {"baja": 0, "media": 1, "alta": 0, "critica": 1},
+    "results": [
+      {
+        "id": 12,
+        "product": {"id": 870, "product_number": "WB-H098", "name": "Water Bottle - 30 oz."},
+        "location": {"id": 7, "name": "Finished Goods Storage"},
+        "severity": "critica",
+        "message": "…",
+        "created_at": "2026-12-08T09:00:00Z"
+      }
+    ]
+  },
+  "high_risk": {"kind": "calculo", "available": false, "total": null, "results": []},
+  "pending_purchase_orders": {
+    "kind": "historico",
+    "total": 237,
+    "results": [{"id": 4002, "vendor": {"id": 1574, "name": "…"}, "status": 2, "…": "…"}]
+  }
+}
+```
+
+KPIs (`key`), todos `calculo`:
+
+| `key` | Valor |
+|---|---|
+| `units_in_stock` | Suma de `productinventory.quantity`. |
+| `products_in_stock` | Productos distintos con al menos una unidad. |
+| `products_below_minimum` | Productos con existencia total menor que su nivel de seguridad (regla `existencia_bajo_minimo`). |
+| `high_risk_products` | Pares producto–ubicación cuya evaluación de riesgo más reciente es `alto`; `null` si no hay evaluaciones. |
+| `expired_lots` | Lotes con cantidad restante y caducidad anterior a `reference_date` (regla `lote_vencido`). |
+| `pending_alerts` | Alertas en estado `pendiente` de cualquier tipo. |
+| `pending_purchase_orders` | Órdenes de compra en estado 1 o 2. |
+
+Paneles (hasta 5 filas; `total` es el número completo):
+
+- `expiry_alerts`: alertas de caducidad pendientes, de la más grave a la menos y las más
+  recientes primero, con el conteo por severidad.
+- `high_risk`: última evaluación alta de cada par producto–ubicación, por puntaje descendente
+  (`score` como cadena decimal 0–100, `level`, `evaluated_at`, `explanation`). Con
+  `available: false` todavía no hay evaluaciones de riesgo registradas.
+- `pending_purchase_orders`: órdenes pendientes o aprobadas con el mismo formato que
+  `GET /api/purchase-orders/`, de la más reciente a la más antigua.
+
+Si el nombre de un producto o ubicación no existe en AdventureWorks, `name` es `null`.
+
 ### Motor de reglas (H21)
 
 Exigen sesión (`403 not_authenticated` sin ella); cualquier rol puede consultarlos. Son

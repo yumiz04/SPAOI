@@ -62,7 +62,7 @@ Convenciones:
 | Ruta | Acceso | Contenido |
 |---|---|---|
 | `/login` | Sólo anónimos | Formulario de inicio de sesión |
-| `/dashboard` | Sesión | Página inicial; las métricas llegan en H12–H14 |
+| `/dashboard` | Sesión | Página inicial: KPIs, alertas de caducidad, productos en riesgo alto y órdenes pendientes (H14) |
 | `/products` | Sesión | Tabla paginada de productos con búsqueda y filtros por categoría y subcategoría (H12) |
 | `/products/:productId` | Sesión | Ficha del producto y existencias por ubicación en barras (H12) |
 | `/inventory` | Sesión | Existencias por ubicación, con selector de ubicación (H12) |
@@ -253,3 +253,21 @@ Desde H18 ambos recursos existen, así que el panel muestra el historial guardad
   Reindexar por fila con su resultado o el error `503`.
 - `services/apiClient.ts` acepta `FormData`: no fija `Content-Type` para que el navegador
   envíe `multipart/form-data` con su boundary, y mantiene cookies y `X-CSRFToken`.
+
+## Alcance de H14
+
+`/dashboard` consume `GET /api/dashboard/summary/` desde `features/dashboard/`:
+
+- `DashboardSummary.tsx`: tarjetas KPI (región accesible «Indicador: …») con su valor,
+  descripción, fuente (en el tooltip) y etiqueta `DataKindChip`. Un valor `null` se muestra
+  como «No disponible».
+- Paneles **Alertas de caducidad** (conteo por severidad y las 5 más graves; enlace a
+  `/lots`), **Productos en riesgo alto** (estado vacío explícito mientras no haya evaluaciones
+  de riesgo) y **Órdenes de compra pendientes** (enlace a `/purchases?status=pending`). Cada
+  panel muestra su tipo de dato: Histórico, Cálculo o Pronóstico.
+- Estados de carga, error con reintento y vacío.
+- `src/test/handlers.ts` responde por defecto al resumen, porque `/dashboard` es la página de
+  inicio tras el login en las demás pruebas.
+
+**No incluye** la vista de riesgos (`/risks`), filtros en el dashboard ni gráficas.
+
