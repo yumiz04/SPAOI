@@ -13,16 +13,21 @@ frontend/
 ├── vite.config.ts       # proxy /api y configuración de Vitest
 ├── src/
 │   ├── app/             # App (rutas), providers, queryClient, theme
-│   ├── components/      # compartidos: FullPageLoader, QueryStates, DataKindChip, PaginationBar
+│   ├── components/      # compartidos: FullPageLoader, QueryStates, DataKindChip, PaginationBar, PeriodFields
 │   ├── features/
 │   │   ├── assistant/   # chat, Markdown, historial de conversaciones
 │   │   ├── auth/        # api, AuthProvider, rutas protegidas, LoginForm
 │   │   ├── catalog/     # tabla de productos, filtros y detalle de producto
-│   │   ├── inventory/   # existencias por ubicación y barras por producto
-│   │   └── layout/      # AppLayout, SideMenu, UserMenu
+│   │   ├── inventory/   # existencias por ubicación, barras por producto, LocationSelect
+│   │   ├── layout/      # AppLayout, SideMenu, UserMenu
+│   │   ├── lots/        # lotes con caducidad próxima resaltada
+│   │   ├── movements/   # historial de movimientos por producto y periodo
+│   │   ├── purchases/   # órdenes de compra con estado
+│   │   ├── sales/       # tendencia mensual (SVG) y ventas por producto
+│   │   └── suppliers/   # proveedores e indicadores de entrega
 │   ├── hooks/           # useDebouncedValue, useUrlFilters
 │   ├── pages/           # páginas delgadas (login, dashboard, productos, inventario, 404, ...)
-│   ├── services/        # apiClient, formatos, paginación y tipos comunes
+│   ├── services/        # apiClient, formatos, paginación, periodos y tipos comunes
 │   └── test/            # MSW, renderApp, sesión simulada, fixtures y setup de Vitest
 ├── Dockerfile · .dockerignore
 ```
@@ -61,7 +66,12 @@ Convenciones:
 | `/products` | Sesión | Tabla paginada de productos con búsqueda y filtros por categoría y subcategoría (H12) |
 | `/products/:productId` | Sesión | Ficha del producto y existencias por ubicación en barras (H12) |
 | `/inventory` | Sesión | Existencias por ubicación, con selector de ubicación (H12) |
-| `/movements`, `/sales`, `/purchases`, `/suppliers`, `/risks`, `/lots` | Sesión | Marcadores «Próximamente» hasta su historia |
+| `/movements` | Sesión | Movimientos de un producto en un periodo (H13) |
+| `/sales` | Sesión | Tendencia mensual de unidades y ventas por producto en un periodo (H13) |
+| `/purchases` | Sesión | Órdenes de compra con estado; filtro por estado y proveedor (H13) |
+| `/suppliers` | Sesión | Proveedores con lead time declarado y real (H13) |
+| `/lots` | Sesión | Lotes con la caducidad próxima o vencida resaltada (H13) |
+| `/risks` | Sesión | Marcador «Próximamente» hasta su historia |
 | `/assistant` | Sesión | Chat con el asistente, respuestas en Markdown e historial de conversaciones |
 | `/admin` | Sesión + rol `administrador` (o superusuario) | Administración, pendiente de H-futuras |
 | `*` | Público | 404 |
@@ -92,6 +102,28 @@ Convenciones:
   barras son proporcionales a la ubicación con más unidades del producto.
 - **Ubicaciones:** el selector se alimenta de `GET /api/locations/`; sin selección se listan
   todas las existencias con su ubicación.
+
+## Vistas de consulta (H13)
+
+- **Periodos:** `PeriodFields` + `services/period.ts` aplican en el navegador las mismas reglas
+  que la API (ambas fechas, final ≥ inicial, máximo 366 días). Con un periodo inválido no se
+  hace la petición y se explica el motivo. Los periodos por defecto son el último año del
+  histórico: movimientos `2013-08-03 → 2014-08-03`, ventas `2013-07-01 → 2014-06-30`.
+- **Producto:** `ProductPicker` (Autocomplete con búsqueda en `/api/products/`) guarda el
+  `id` en la URL y recupera el nombre con el detalle. Movimientos exige producto y lo pide
+  antes de consultar; en ventas es opcional.
+- **Tendencia de ventas:** `SalesTrendChart` es SVG propio, sin librería de gráficas: una
+  serie de columnas en el color primario, cuadrícula discreta, etiqueta directa sólo en el
+  máximo, tooltip por mes accesible con teclado y una vista «Tabla» equivalente. Un mes sin
+  ventas no tiene columna ni se pinta como cero; la tabla dice «Sin ventas registradas».
+  Los importes de ventas se muestran sin símbolo de moneda porque AdventureWorks mezcla
+  monedas.
+- **Compras y proveedores:** el estado de la orden lleva icono y texto. Cada proveedor enlaza
+  a sus órdenes (`/purchases?vendor=<id>`). El lead time declarado (Histórico) y el real
+  (Cálculo) se muestran por separado.
+- **Lotes:** las filas `proximo` y `caducado` llevan fondo y borde de color, un chip con
+  icono y texto, y los días en negrita, así que el aviso no depende sólo del color. Un lote
+  sin caducidad dice «Sin registrar»: no se infiere una fecha.
 
 ## Proxy y entornos
 
@@ -146,6 +178,21 @@ Casos cubiertos (H12):
 - volver a la tabla conservando búsqueda y categoría;
 - inventario de todas las ubicaciones (incluidas las filas con 0), filtro por ubicación desde
   el selector o la URL, ubicación sin existencias y fallo del listado de ubicaciones.
+
+Casos cubiertos (H13):
+
+- movimientos: pide producto antes de consultar, lee producto y periodo de la URL, usa el
+  periodo por defecto, valida el periodo sin llamar a la API, elige producto con el buscador,
+  y muestra vacío y error;
+- ventas: columnas sólo para meses con ventas, etiqueta del máximo, vista de tabla
+  equivalente, tabla por producto sin conversión de moneda, periodo por defecto, filtro por
+  producto, periodo inválido, y vacío y error por sección;
+- compras: estados, filtros «abiertas» y estado concreto, proveedor desde la URL, y vacío y
+  error;
+- proveedores: lead time declarado y real por separado, enlace a sus compras, búsqueda,
+  vigencia, y vacío y error;
+- lotes: resaltado de próximos y caducados, sin caducidad ni producto inventados, filtros
+  de estado y ubicación, y diferencia entre «sin lotes» y «sin resultados».
 
 ## Comandos
 

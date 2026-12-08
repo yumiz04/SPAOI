@@ -451,6 +451,33 @@ anterior a `date_from`.
 - Errores: `400 validation_error` (falta una fecha, fecha inválida, periodo invertido o
   mayor de 366 días, `product_id` o página inválidos); `403 not_authenticated` sin sesión.
 
+### `GET /api/sales/trend/`
+
+Tendencia mensual de ventas en un periodo, para la gráfica de la vista web (H13). Exige
+sesión. Usa los **mismos parámetros y validaciones** que `GET /api/sales/` (`date_from` y
+`date_to` obligatorios e inclusivos, como máximo 366 días; `product_id` opcional).
+
+```json
+{
+  "date_from": "2014-04-01",
+  "date_to": "2014-06-30",
+  "product_id": null,
+  "results": [
+    {"month": "2014-04", "units_sold": 5313, "orders": 2115},
+    {"month": "2014-05", "units_sold": 15884, "orders": 2411},
+    {"month": "2014-06", "units_sold": 2130, "orders": 939}
+  ]
+}
+```
+
+- Una fila por mes (`YYYY-MM`, truncado en UTC) **con líneas de venta**; los meses sin
+  ventas no aparecen y no se rellenan con ceros. Orden ascendente por mes.
+- `units_sold` suma `orderqty`; `orders` cuenta pedidos distintos del mes. **No se suman
+  importes** porque AdventureWorks mezcla monedas.
+- No se pagina: con un periodo de 366 días como máximo, son 13 meses como mucho.
+- Errores: los mismos que `GET /api/sales/` (`400 validation_error`, `403
+  not_authenticated`).
+
 ### `GET /api/purchase-orders/`
 
 Órdenes de compra históricas con su estado, total y unidades agregadas. Exige sesión.

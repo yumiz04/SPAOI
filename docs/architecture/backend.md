@@ -300,3 +300,11 @@ H12 es una historia de interfaz; en el backend sólo añade `GET /api/locations/
 `list_locations`, vista `LocationListView` con `LocationRefSerializer`) para que la vista web
 pueda filtrar existencias por ubicación. Es de solo lectura sobre `production.location`, con
 paginación estándar y pruebas en `apps/inventory/tests/test_locations_api.py`.
+
+## Alcance de H13 (backend)
+
+H13 es una historia de interfaz; en el backend sólo añade `GET /api/sales/trend/` (selector
+`sales_trend`, vista `SalesTrendView`) para la gráfica de tendencia de ventas: unidades y
+pedidos por mes con los mismos parámetros que `/api/sales/`, sin importes por la mezcla de
+monedas. Pruebas en `apps/sales/tests/test_sales_trend_api.py`, que contrastan cada mes con
+`/api/sales/`.

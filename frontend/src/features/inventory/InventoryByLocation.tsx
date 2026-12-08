@@ -1,7 +1,6 @@
 import Box from '@mui/material/Box'
 import LinearProgress from '@mui/material/LinearProgress'
 import Link from '@mui/material/Link'
-import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Table from '@mui/material/Table'
@@ -10,7 +9,6 @@ import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
-import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link as RouterLink } from 'react-router-dom'
@@ -20,7 +18,9 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/QueryStat
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { formatDate, formatInteger, parsePositiveInt } from '../../services/format'
 import { normalizePageSize } from '../../services/pagination'
-import { inventoryKeys, listInventory, listLocations } from './api'
+import { inventoryKeys, listInventory } from './api'
+import { LocationSelect } from './LocationSelect'
+import { useLocationName } from './useLocations'
 import type { InventoryFilters } from './types'
 
 /**
@@ -36,44 +36,23 @@ export function InventoryByLocation() {
     pageSize: normalizePageSize(parsePositiveInt(params.get('page_size'))),
   }
 
-  const locations = useQuery({ queryKey: inventoryKeys.locations, queryFn: listLocations })
   const inventory = useQuery({
     queryKey: inventoryKeys.rows(filters),
     queryFn: () => listInventory(filters),
     placeholderData: keepPreviousData,
   })
 
-  const selectedLocation = locations.data?.results.find(
-    (location) => location.id === filters.locationId,
-  )
+  const selectedLocationName = useLocationName(filters.locationId)
   const showLocationColumn = filters.locationId === null
 
   return (
     <Stack spacing={2}>
       <Paper sx={{ p: 2 }}>
-        <TextField
-          select
-          label="Ubicación"
-          value={locations.data ? (filters.locationId ?? '') : ''}
-          onChange={(event) => updateParams({ location: event.target.value || null })}
-          size="small"
-          sx={{ minWidth: 280 }}
-          disabled={!locations.data}
-          helperText={
-            locations.isError
-              ? 'No se pudieron cargar las ubicaciones; se muestran todas.'
-              : locations.isPending
-                ? 'Cargando ubicaciones…'
-                : undefined
-          }
-        >
-          <MenuItem value="">Todas las ubicaciones</MenuItem>
-          {(locations.data?.results ?? []).map((location) => (
-            <MenuItem key={location.id} value={location.id}>
-              {location.name}
-            </MenuItem>
-          ))}
-        </TextField>
+        <LocationSelect
+          value={filters.locationId}
+          onChange={(locationId) => updateParams({ location: locationId })}
+          errorText="No se pudieron cargar las ubicaciones; se muestran todas."
+        />
       </Paper>
 
       {inventory.isPending ? (
@@ -83,8 +62,8 @@ export function InventoryByLocation() {
       ) : inventory.data.count === 0 ? (
         <EmptyState
           message={
-            selectedLocation
-              ? `No hay existencias registradas en ${selectedLocation.name}.`
+            selectedLocationName
+              ? `No hay existencias registradas en ${selectedLocationName}.`
               : 'No hay existencias registradas.'
           }
         />
@@ -96,7 +75,7 @@ export function InventoryByLocation() {
           >
             <DataKindChip kind="historico" />
             <Typography variant="body2" color="text.secondary">
-              {selectedLocation ? `${selectedLocation.name}: ` : ''}
+              {selectedLocationName ? `${selectedLocationName}: ` : ''}
               {formatInteger(inventory.data.count)}{' '}
               {inventory.data.count === 1 ? 'producto registrado' : 'productos registrados'}. Foto
               actual de AdventureWorks, sin histórico; se incluyen las filas con 0 unidades.
