@@ -1,0 +1,177 @@
+texto,intencion,conjunto
+¿Cuántas unidades hay del producto 870?,existencias,entrenamiento
+¿Qué existencias tiene la ubicación 7?,existencias,entrenamiento
+Muéstrame el inventario actual de la botella de agua,existencias,entrenamiento
+¿En qué ubicaciones está guardado el Mountain-100?,existencias,entrenamiento
+¿Cuánto stock queda de los guantes?,existencias,entrenamiento
+Dame la cantidad disponible por almacén del producto 776,existencias,entrenamiento
+¿Qué productos hay en el estante A?,existencias,entrenamiento
+Lista las existencias de la subcategoría de cascos,existencias,entrenamiento
+¿Cuántas piezas tenemos en bodega del ajustador?,existencias,entrenamiento
+¿Qué movimientos tuvo el producto 870 en junio de 2014?,existencias,entrenamiento
+Muéstrame las entradas y salidas de inventario de la última semana,existencias,entrenamiento
+¿Qué lotes tiene registrados el producto 853?,existencias,entrenamiento
+¿Cuál es la cantidad restante de cada lote?,existencias,entrenamiento
+Busca el producto con número BK-M82B-42,existencias,entrenamiento
+¿Tenemos unidades de Women's Tights en la ubicación 60?,existencias,entrenamiento
+Dame el inventario por ubicación,existencias,entrenamiento
+¿Cuántas bicicletas hay en total en todos los almacenes?,existencias,entrenamiento
+¿Qué cantidad hay en el contenedor 5 del estante B?,existencias,entrenamiento
+Consulta el stock del producto 1,existencias,entrenamiento
+¿Dónde se encuentra físicamente el producto 870?,existencias,entrenamiento
+Historial de transacciones de inventario del producto 776,existencias,entrenamiento
+¿Cuál es la existencia actual de cada talla de la playera?,existencias,entrenamiento
+Quiero ver las unidades disponibles de accesorios,existencias,entrenamiento
+¿Cuánto hay guardado en el almacén de pintura?,existencias,entrenamiento
+Muéstrame los lotes con su fecha de caducidad,existencias,entrenamiento
+¿Cuántas unidades del cuadro HL quedan en la ubicación 1?,existencias,entrenamiento
+¿Cuántas unidades se vendieron del producto 870 en 2013?,ventas,entrenamiento
+Muéstrame la tendencia mensual de ventas de 2014,ventas,entrenamiento
+¿Cuáles fueron los productos más vendidos el año pasado?,ventas,entrenamiento
+¿Cuánto vendimos en marzo de 2014?,ventas,entrenamiento
+Dame el importe de ventas por mes del primer trimestre,ventas,entrenamiento
+¿Qué pedidos de clientes incluyen la botella de agua?,ventas,entrenamiento
+¿Cuál fue la demanda mensual de guantes?,ventas,entrenamiento
+Ventas del Mountain-100 entre enero y junio de 2012,ventas,entrenamiento
+¿Cómo evolucionaron los ingresos por ventas en 2013?,ventas,entrenamiento
+¿Cuántos pedidos de venta hubo en mayo?,ventas,entrenamiento
+Compara las ventas de abril y mayo de 2014,ventas,entrenamiento
+¿Qué producto generó más ingresos?,ventas,entrenamiento
+¿Cuál es la demanda histórica del producto 853?,ventas,entrenamiento
+Dame el total facturado a clientes en 2013,ventas,entrenamiento
+¿Cuánto se despachó a clientes la semana del 1 de junio?,ventas,entrenamiento
+Muéstrame las órdenes de venta del territorio noroeste,ventas,entrenamiento
+¿Cuál fue el mes con mayor venta de accesorios?,ventas,entrenamiento
+¿Cuántas unidades vendió cada vendedor?,ventas,entrenamiento
+Consumo mensual de la botella de agua en 2014,ventas,entrenamiento
+¿Se vendió el producto 776 durante 2011?,ventas,entrenamiento
+Unidades vendidas por categoría en el último año,ventas,entrenamiento
+¿Cuál es el promedio de ventas diarias del casco?,ventas,entrenamiento
+Resumen de ventas por producto en junio,ventas,entrenamiento
+¿Qué clientes compraron más bicicletas?,ventas,entrenamiento
+¿Cuánto ingresó por pedidos en línea en 2014?,ventas,entrenamiento
+¿Qué órdenes de compra están pendientes?,compras,entrenamiento
+Muéstrame las órdenes de compra aprobadas del proveedor 1546,compras,entrenamiento
+¿Cuál es el lead time del proveedor Litware?,compras,entrenamiento
+¿Qué proveedores están activos?,compras,entrenamiento
+¿A qué proveedor le compramos la botella de agua?,compras,entrenamiento
+¿Cuánto se le pidió a Green Lake en 2013?,compras,entrenamiento
+Lista los proveedores preferentes,compras,entrenamiento
+¿Cuál fue el total de la orden de compra 4007?,compras,entrenamiento
+¿Qué pedidos a proveedores siguen sin recibirse?,compras,entrenamiento
+¿Cuántas unidades ordenamos y cuántas recibimos en la orden 4009?,compras,entrenamiento
+Órdenes de compra rechazadas en 2014,compras,entrenamiento
+¿Cuánto tarda en entregar el proveedor Fitness Association?,compras,entrenamiento
+¿Qué productos surte el proveedor 1594?,compras,entrenamiento
+Dame el historial de compras del producto 853,compras,entrenamiento
+¿Cuál es el tiempo de entrega histórico de cada proveedor?,compras,entrenamiento
+¿Cuál es la cantidad mínima de pedido al proveedor?,compras,entrenamiento
+¿Cuánto se gastó en compras en el primer semestre?,compras,entrenamiento
+¿Qué método de envío usan las órdenes de compra?,compras,entrenamiento
+¿Cuál fue el último costo de recepción de la botella?,compras,entrenamiento
+Proveedores con mejor calificación de crédito,compras,entrenamiento
+¿Cuántas órdenes de compra hizo el departamento en julio?,compras,entrenamiento
+¿Quién nos vende los cascos?,compras,entrenamiento
+Muéstrame las compras completas del proveedor Litware,compras,entrenamiento
+¿Qué cantidad está en pedido con proveedores?,compras,entrenamiento
+¿Cuál es el precio estándar del proveedor para el producto 1?,compras,entrenamiento
+¿Qué productos tienen riesgo alto de desabasto?,riesgo,entrenamiento
+¿Qué se va a agotar pronto?,riesgo,entrenamiento
+¿Qué productos están por debajo del nivel de seguridad?,riesgo,entrenamiento
+¿Hay lotes vencidos con unidades?,riesgo,entrenamiento
+¿Qué alertas están pendientes?,riesgo,entrenamiento
+¿Qué órdenes de compra están atrasadas?,riesgo,entrenamiento
+¿Cuál es la cobertura en días del producto 870?,riesgo,entrenamiento
+¿Qué artículos necesitan reabastecerse con urgencia?,riesgo,entrenamiento
+Evalúa el riesgo de quiebre de stock por ubicación,riesgo,entrenamiento
+¿Qué lotes caducan en los próximos 30 días?,riesgo,entrenamiento
+¿Hay situaciones anómalas en el inventario?,riesgo,entrenamiento
+¿Qué productos están en punto de reorden?,riesgo,entrenamiento
+Dame los hallazgos críticos del motor de reglas,riesgo,entrenamiento
+¿Qué productos se quedaron sin existencias?,riesgo,entrenamiento
+¿Cuál es la probabilidad de desabasto de los guantes?,riesgo,entrenamiento
+¿Qué debería atender primero por su gravedad?,riesgo,entrenamiento
+¿Qué productos tienen exceso de inventario?,riesgo,entrenamiento
+¿Qué tan variable es la demanda de la botella y cuánto riesgo implica?,riesgo,entrenamiento
+¿Qué ubicaciones tienen faltantes críticos?,riesgo,entrenamiento
+¿Hay productos con existencia menor al mínimo?,riesgo,entrenamiento
+Lista las alertas de caducidad críticas,riesgo,entrenamiento
+¿Qué proveedores retrasan entregas y ponen en riesgo el abasto?,riesgo,entrenamiento
+¿Cuántos días de inventario le quedan al casco?,riesgo,entrenamiento
+¿Qué problemas de abastecimiento hay ahora?,riesgo,entrenamiento
+Prioriza los productos con mayor riesgo,riesgo,entrenamiento
+¿Qué dice la política de caducidad?,documental,entrenamiento
+¿Cómo se define la cobertura de inventario?,documental,entrenamiento
+¿Cuál es el procedimiento para un lote caducado?,documental,entrenamiento
+¿Quién aprueba una orden de compra según la política?,documental,entrenamiento
+¿Qué significa el coeficiente de variación?,documental,entrenamiento
+Explícame la regla FEFO del manual,documental,entrenamiento
+¿Qué documento describe los rangos de riesgo?,documental,entrenamiento
+¿Cuál es el criterio para clasificar una alerta como crítica según el manual?,documental,entrenamiento
+¿Qué establece la política de inventarios sobre los ajustes?,documental,entrenamiento
+¿Cómo se calcula el pronóstico de demanda según la documentación?,documental,entrenamiento
+¿Quién puede cargar documentos al sistema?,documental,entrenamiento
+¿Qué diferencia hay entre lead time declarado e histórico?,documental,entrenamiento
+Resume el manual de procedimientos de almacén,documental,entrenamiento
+¿Qué reglas define la política para las alertas pendientes?,documental,entrenamiento
+Cita el apartado de la política que habla de existencias mínimas,documental,entrenamiento
+¿Qué indicadores están definidos en el glosario?,documental,entrenamiento
+¿Cuál es la definición de punto de reorden?,documental,entrenamiento
+¿Según los lineamientos cada cuánto se revisa el inventario?,documental,entrenamiento
+¿Qué responsabilidades tiene el encargado según la política?,documental,entrenamiento
+¿Qué dice la norma interna sobre productos dañados?,documental,entrenamiento
+¿Dónde está documentado el umbral de alerta de caducidad?,documental,entrenamiento
+Explica el procedimiento de recepción de mercancía,documental,entrenamiento
+¿Qué periodo cubren los datos según la documentación?,documental,entrenamiento
+¿Qué significa stock de seguridad en nuestras definiciones?,documental,entrenamiento
+¿La política permite inferir fechas de caducidad?,documental,entrenamiento
+¿Cuántas unidades del producto 853 hay en la ubicación 7?,existencias,prueba
+¿Dónde tenemos guardadas las botellas de agua?,existencias,prueba
+Muéstrame el stock por almacén de las bicicletas de montaña,existencias,prueba
+¿Qué entradas y salidas tuvo la botella en junio?,existencias,prueba
+¿Cuántas piezas quedan en el estante A del almacén 1?,existencias,prueba
+Dame el inventario disponible del producto 776,existencias,prueba
+¿Qué lotes del producto 870 están registrados y cuánto les queda?,existencias,prueba
+¿Hay unidades del casco en bodega?,existencias,prueba
+Lista las ubicaciones con existencias del producto 1,existencias,prueba
+¿Cuál es la cantidad física actual de guantes?,existencias,prueba
+¿Cuánto vendimos de la botella en abril de 2014?,ventas,prueba
+Tendencia de ventas mensual del Mountain-100,ventas,prueba
+¿Qué productos se vendieron más en 2013?,ventas,prueba
+¿Cuántos pedidos de clientes hubo en junio?,ventas,prueba
+¿Cuál fue la demanda de cascos el año pasado?,ventas,prueba
+Ingresos por ventas del primer trimestre de 2014,ventas,prueba
+¿Cuántas unidades salieron vendidas por mes en 2012?,ventas,prueba
+¿Qué clientes hicieron más pedidos?,ventas,prueba
+Compara lo vendido en 2013 contra 2012,ventas,prueba
+¿Cuál es el consumo promedio mensual del producto 870?,ventas,prueba
+¿Qué órdenes a proveedores están pendientes de aprobación?,compras,prueba
+¿Cuál es el tiempo de entrega del proveedor Green Lake?,compras,prueba
+¿Qué proveedores nos surten accesorios?,compras,prueba
+Total de la orden de compra 3852,compras,prueba
+¿Cuánto le compramos a Litware en 2014?,compras,prueba
+¿Qué proveedores están inactivos?,compras,prueba
+¿Cuántas unidades se recibieron de la orden 4007?,compras,prueba
+Dame el historial de pedidos al proveedor 1594,compras,prueba
+¿Cuál es el costo de la última recepción del producto 853?,compras,prueba
+¿Quién es el proveedor preferente de la botella?,compras,prueba
+¿Qué productos corren riesgo de agotarse?,riesgo,prueba
+¿Hay lotes caducados que sigan en almacén?,riesgo,prueba
+¿Qué productos tienen existencia por debajo del mínimo?,riesgo,prueba
+¿Qué compras vienen retrasadas?,riesgo,prueba
+¿Cuántos días de cobertura le quedan a los guantes?,riesgo,prueba
+¿Cuáles son las alertas críticas de hoy?,riesgo,prueba
+¿Qué debo reabastecer primero?,riesgo,prueba
+¿Hay faltantes graves en alguna ubicación?,riesgo,prueba
+¿Qué productos tienen sobrestock o exceso?,riesgo,prueba
+¿Qué riesgo de desabasto tiene la botella de agua?,riesgo,prueba
+¿Qué dice el manual sobre lotes vencidos?,documental,prueba
+¿Cómo se define el riesgo de desabasto en la documentación?,documental,prueba
+¿Quién autoriza las compras según la política?,documental,prueba
+¿Qué significa lead time histórico?,documental,prueba
+¿Cuál es el procedimiento para atender una alerta?,documental,prueba
+Explícame la definición de cobertura del glosario,documental,prueba
+¿Qué establece la política sobre el umbral de caducidad?,documental,prueba
+¿Qué rol puede subir documentos?,documental,prueba
+¿Cómo se calcula el coeficiente de variación según las definiciones?,documental,prueba
+¿Qué lineamientos hay para el ajuste de inventario?,documental,prueba
