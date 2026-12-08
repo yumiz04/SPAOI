@@ -523,6 +523,111 @@ Proveedores con su tiempo de entrega declarado e histórico. Exige sesión. Lee
 - Errores: `400 validation_error` (`active` o `search` inválidos, página inválida);
   `403 not_authenticated` sin sesión.
 
+### `GET /api/lots/`
+
+Lista paginada de lotes registrados por el sistema (`app.app_lote`). Exige sesión. La
+lectura está disponible para cualquier usuario autenticado; **la escritura exige el rol
+`administrador`**.
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `product_id` | entero ≥ 1 | Limita a un producto. |
+| `location_id` | entero ≥ 1 | Limita a una ubicación. |
+| `expiry_status` | `sin_caducidad` · `caducado` · `proximo` · `vigente` | Estado calculado con el umbral `EXPIRY_ALERT_DAYS`. |
+| `page` · `page_size` | entero | Paginación estándar: 20 por defecto, máximo 100. |
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 12,
+      "lot_code": "DEMO-776-07-A",
+      "product": {"id": 776, "product_number": "BK-M82B-42", "name": "Mountain-100 Black, 42"},
+      "location": {"id": 7, "name": "Finished Goods Storage"},
+      "received_at": "2026-10-28T00:00:00Z",
+      "expires_at": "2026-12-12T00:00:00Z",
+      "quantity": 12,
+      "days_to_expiry": 5,
+      "expiry_status": "proximo",
+      "created_at": "2026-11-30T10:00:00Z",
+      "updated_at": "2026-11-30T10:00:00Z"
+    }
+  ]
+}
+```
+
+- `quantity` es la **cantidad restante** del lote, no la inicial. `expires_at` es opcional:
+  AdventureWorks no tiene caducidades y el sistema **no infiere** una fecha que no se haya
+  registrado. En ese caso `expires_at` y `days_to_expiry` son `null` y `expiry_status` es
+  `sin_caducidad`.
+- `days_to_expiry` cuenta días naturales en la zona horaria activa: `0` es «caduca hoy» y un
+  valor negativo, «ya caducó». `expiry_status` se calcula con el umbral configurable
+  `EXPIRY_ALERT_DAYS` (por defecto 30):
+
+  | Valor | Significado |
+  |---|---|
+  | `sin_caducidad` | No hay fecha registrada; no se infiere. |
+  | `caducado` | `days_to_expiry < 0`. |
+  | `proximo` | `0 ≤ days_to_expiry ≤ EXPIRY_ALERT_DAYS`. |
+  | `vigente` | `days_to_expiry > EXPIRY_ALERT_DAYS`. |
+
+- `product` y `location` son referencias lógicas a AdventureWorks (no hay clave foránea). Si
+  el identificador no existe en el catálogo, el objeto correspondiente es `null`; no se
+  inventan nombres.
+- Orden ascendente por caducidad (los más urgentes primero); los lotes sin fecha quedan al
+  final y el identificador cierra el orden para que la paginación sea estable.
+- Errores: `400 validation_error` si `product_id`, `location_id`, `expiry_status`, `page` o
+  `page_size` no son válidos; `403 not_authenticated` sin sesión.
+
+### `POST /api/lots/`
+
+Exige sesión, rol `administrador` y token CSRF. Registra un lote.
+
+```json
+{
+  "product_id": 776,
+  "location_id": 7,
+  "lot_code": "L-2026-001",
+  "received_at": "2026-11-01T00:00:00Z",
+  "expires_at": "2026-12-01T00:00:00Z",
+  "quantity": 24
+}
+```
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `product_id` · `location_id` | entero ≥ 1 | Sí | Deben existir en AdventureWorks. |
+| `lot_code` | string, máx. 50 | Sí | Único por producto y ubicación; se recorta. |
+| `received_at` | ISO 8601 | No | Fecha de ingreso; por defecto, el momento del alta. |
+| `expires_at` | ISO 8601 o `null` | No | Caducidad registrada; no se infiere. |
+| `quantity` | entero ≥ 0 | Sí | Cantidad restante. |
+
+Respuesta `201` con el mismo objeto de la lista. Errores: `400 validation_error` si falta un
+campo obligatorio, el producto o la ubicación no existen, el código se repite para ese
+producto y ubicación, la caducidad es anterior al ingreso o la cantidad es negativa;
+`403 not_authenticated` sin sesión; `403 permission_denied` si el usuario no es
+administrador; `403 csrf_failed` sin token CSRF.
+
+### `GET /api/lots/{id}/`
+
+Detalle de un lote. Exige sesión. Mismo formato que los elementos de la lista. Errores:
+`403 not_authenticated` sin sesión; `404 not_found` si el lote no existe.
+
+### `PUT /api/lots/{id}/` · `PATCH /api/lots/{id}/`
+
+Reemplazo o edición parcial de un lote. Exigen sesión, rol `administrador` y token CSRF.
+Validan los mismos campos que el alta; en `PATCH`, los campos omitidos conservan su valor y
+`"expires_at": null` borra la caducidad registrada. Responden `200` con el lote actualizado.
+Errores equivalentes a `POST /api/lots/` más `404 not_found`.
+
+### `DELETE /api/lots/{id}/`
+
+Borra un lote. Exige sesión, rol `administrador` y token CSRF. Respuesta `204`. Errores:
+`403 not_authenticated`, `403 permission_denied`, `403 csrf_failed` o `404 not_found`.
+
 ### `POST /api/agent/chat/`
 
 Exige sesión y token CSRF. Envía un mensaje al agente conversacional y devuelve su

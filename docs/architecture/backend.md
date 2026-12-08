@@ -258,3 +258,38 @@ La infraestructura de pruebas se amplía con `shipmethod`, `vendor`, `productven
 
 **No incluye** la interfaz de ventas, compras o proveedores (H12/H13/H25), las herramientas
 del agente (H17), la lógica difusa de riesgo (H23) ni el pronóstico (H24).
+
+## Alcance de H11
+
+Incluye el CRUD de `GET/POST /api/lots/` y `GET/PUT/PATCH/DELETE /api/lots/{id}/` sobre
+`app.app_lote`, la generación de alertas de caducidad en `apps/alerts/services.py`, los
+comandos `seed_lots` (datos de demostración) y `generate_expiry_alerts`, y las pruebas de
+lotes, caducidad, permisos y alertas.
+
+Decisiones de contrato: la API usa nombres en inglés (`lot_code`, `received_at`,
+`expires_at`, `quantity`) y los mapea a las columnas en español del modelo; `quantity` es la
+cantidad **restante**; `expires_at` es opcional y **nunca se infiere** (sin fecha,
+`days_to_expiry` es `null` y `expiry_status`, `sin_caducidad`). `days_to_expiry` cuenta días
+naturales en la zona horaria activa y `expiry_status` usa el umbral `EXPIRY_ALERT_DAYS`
+(environment, por defecto 30): `caducado` si es negativo, `proximo` hasta el umbral y
+`vigente` por encima.
+
+La escritura exige el rol `administrador` (`HasRole` se resuelve por método en
+`get_permissions`, porque la misma vista lee y escribe) y token CSRF. Como `app_lote` guarda
+`product_id`/`location_id` como referencias lógicas sin clave foránea, el serializer valida
+su existencia con `catalog.selectors.product_exists` e `inventory.selectors.location_exists`
+y las vistas hidratan producto y ubicación una vez por página con `products_by_ids` /
+`locations_by_ids`; un identificador ausente del catálogo se devuelve como `null`.
+
+Las alertas de caducidad son avisos para revisión humana: no descuentan existencias. Se
+mantiene **una alerta pendiente por producto y ubicación**, que describe el lote más urgente
+e indica cuántos están afectados; la severidad es determinista (`critica` si ya caducó o
+caduca hoy, `alta` en el primer tercio del umbral, `media` en el resto). Una alerta resuelta
+no se reabre: la siguiente ejecución crea una nueva pendiente si el lote sigue próximo a
+caducar. Los lotes con cantidad 0 o sin fecha registrada no generan alerta. El umbral es un
+parámetro de despliegue (`EXPIRY_ALERT_DAYS`), no una tabla de configuración; el comando
+`generate_expiry_alerts` lo sobreescribe con `--days`.
+
+**No incluye** la interfaz de lotes y caducidades (H12/H13), las alertas de desabasto,
+stock bajo o exceso (H21), el envío de notificaciones ni tareas periódicas internas (se
+ejecuta el comando desde un programador externo), ni el despliegue (H30).

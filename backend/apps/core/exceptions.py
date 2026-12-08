@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.http import Http404
 from rest_framework import exceptions
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
@@ -49,6 +50,10 @@ def _first_code(value: Any) -> str | None:
 
 
 def _code_for(exc: Exception) -> str:
+    # DRF convierte Http404 en NotFound dentro de su handler, pero aquí se
+    # recibe la excepción original de Django.
+    if isinstance(exc, Http404):
+        return "not_found"
     if isinstance(exc, exceptions.ValidationError):
         return "validation_error"
     if isinstance(exc, exceptions.NotAuthenticated):

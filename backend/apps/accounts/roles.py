@@ -14,16 +14,26 @@ ANALISTA = "analista"
 ROLES = (ADMINISTRADOR, ENCARGADO, ANALISTA)
 
 ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
-    # El administrador gestiona las cuentas de usuario.
+    # El administrador gestiona las cuentas y los lotes del sistema.
     ADMINISTRADOR: (
         "accounts.add_user",
         "accounts.change_user",
         "accounts.delete_user",
         "accounts.view_user",
+        "alerts.change_alerta",
+        "alerts.view_alerta",
+        "lots.add_lote",
+        "lots.change_lote",
+        "lots.delete_lote",
+        "lots.view_lote",
     ),
-    # El encargado puede consultar el equipo; sus permisos de inventario
-    # llegarán con H05/H08.
-    ENCARGADO: ("accounts.view_user",),
-    # El analista trabaja sobre datos y reportes, no sobre cuentas.
-    ANALISTA: (),
+    # El encargado opera el inventario: consulta lotes y atiende alertas.
+    ENCARGADO: (
+        "accounts.view_user",
+        "alerts.change_alerta",
+        "alerts.view_alerta",
+        "lots.view_lote",
+    ),
+    # El analista trabaja sobre datos y reportes, sólo lectura.
+    ANALISTA: ("alerts.view_alerta", "lots.view_lote"),
 }

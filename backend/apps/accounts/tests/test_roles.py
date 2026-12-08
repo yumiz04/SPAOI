@@ -27,7 +27,7 @@ def test_setup_roles_is_idempotent():
     assert Group.objects.count() == len(ROLES)
 
 
-def test_setup_roles_assigns_account_permissions_by_role():
+def test_setup_roles_assigns_permissions_by_role():
     run_setup_roles()
 
     def permissions_of(role: str) -> set[tuple[str, str]]:
@@ -39,6 +39,20 @@ def test_setup_roles_assigns_account_permissions_by_role():
         ("accounts", "change_user"),
         ("accounts", "delete_user"),
         ("accounts", "view_user"),
+        ("alerts", "change_alerta"),
+        ("alerts", "view_alerta"),
+        ("lots", "add_lote"),
+        ("lots", "change_lote"),
+        ("lots", "delete_lote"),
+        ("lots", "view_lote"),
     }
-    assert permissions_of(ENCARGADO) == {("accounts", "view_user")}
-    assert permissions_of(ANALISTA) == set()
+    assert permissions_of(ENCARGADO) == {
+        ("accounts", "view_user"),
+        ("alerts", "change_alerta"),
+        ("alerts", "view_alerta"),
+        ("lots", "view_lote"),
+    }
+    assert permissions_of(ANALISTA) == {
+        ("alerts", "view_alerta"),
+        ("lots", "view_lote"),
+    }

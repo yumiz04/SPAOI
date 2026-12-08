@@ -64,3 +64,6 @@ database/adventureworks/*.bak
 database/adventureworks/*.sql.gz
 playwright-report/
 test-results/
+
+# --- Grafo de conocimiento (Graphify, se regenera con `graphify update .`) ---
+graphify-out/

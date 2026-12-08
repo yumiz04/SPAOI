@@ -13,8 +13,10 @@ referencia. H06 completada: backend Django 5.2 + DRF con autenticación por sesi
 y documentación OpenAPI. H07 completada: SPA React + Vite + TypeScript con login, rutas
 protegidas, layout principal y servicio `frontend` en Compose. H15 completada: agente
 conversacional mínimo con proveedor LLM intercambiable (`LLM_PROVIDER`), prompt de reglas y
-`POST /api/agent/chat/`; las pruebas usan el proveedor `fake`. El prototipo anterior queda
-archivado en el tag `legacy-v0`.
+`POST /api/agent/chat/`; las pruebas usan el proveedor `fake`. H05 y H08–H11 completadas:
+modelos de AdventureWorks de solo lectura y API operativa de catálogo, existencias,
+movimientos, ventas, compras, proveedores y lotes con caducidades y alertas. El prototipo
+anterior queda archivado en el tag `legacy-v0`.
 
 ## Stack
 
@@ -97,6 +99,8 @@ El contenedor `backend` aplica las migraciones y crea los roles (`administrador`
 ```bash
 docker compose exec backend python manage.py createsuperuser
 docker compose exec backend python manage.py setup_roles   # idempotente
+docker compose exec backend python manage.py seed_lots     # lotes y alertas de demo
+docker compose exec backend python manage.py generate_expiry_alerts  # opcional --days N
 docker compose exec backend pytest
 docker compose exec backend ruff check . && docker compose exec backend ruff format --check .
 ```
@@ -106,6 +110,13 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
 - Autenticación: `GET /api/auth/csrf/`, `POST /api/auth/login/`, `POST /api/auth/logout/`,
   `GET /api/auth/me/`. Cookies de sesión `HttpOnly` + token CSRF en `X-CSRFToken`; nada en
   `localStorage`. Contrato completo en [docs/api/contrato_api.md](docs/api/contrato_api.md).
+- Consultas operativas (solo lectura de AdventureWorks): `/api/products/`, `/api/categories/`,
+  `/api/inventory/`, `/api/movements/`, `/api/sales/`, `/api/purchase-orders/` y
+  `/api/suppliers/`.
+- Lotes: `GET /api/lots/` para cualquier usuario con sesión; `POST`, `PUT`, `PATCH` y
+  `DELETE` exigen el rol `administrador` y token CSRF. `expires_at` es opcional y nunca se
+  infiere. El umbral de caducidad próxima es `EXPIRY_ALERT_DAYS` (por defecto 30) y las
+  alertas se generan con `generate_expiry_alerts`.
 - Agente: `POST /api/agent/chat/` requiere sesión y CSRF. `LLM_PROVIDER` elige
   `gemini`, `ollama`, `openrouter` o `fake`; por defecto `fake`, que responde sin claves ni
   cuota. Las herramientas y el historial llegan en H17/H18.
