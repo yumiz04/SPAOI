@@ -384,6 +384,145 @@ naturales**; un rango mayor responde `400`. `date_to` no puede ser anterior a `d
   periodo invertido o mayor de 366 días, página inválida); `403 not_authenticated` sin
   sesión.
 
+### `GET /api/sales/`
+
+Ventas históricas agregadas por producto en un periodo. Exige sesión. Lee
+`sales.salesorderdetail` y `sales.salesorderheader`.
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `date_from` | fecha ISO (`YYYY-MM-DD`) | Sí | Primer día del periodo, inclusive. |
+| `date_to` | fecha ISO (`YYYY-MM-DD`) | Sí | Último día del periodo, inclusive. |
+| `product_id` | entero ≥ 1 | No | Limita a un producto. |
+| `page` · `page_size` | entero | No | Paginación estándar: 20 por defecto, máximo 100. |
+
+El periodo no puede abarcar más de **366 días naturales** y `date_to` no puede ser
+anterior a `date_from`.
+
+```json
+{
+  "count": 3,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "product": {"id": 870, "product_number": "WB-H098", "name": "Water Bottle - 30 oz."},
+      "units_sold": 9,
+      "orders": 9,
+      "line_amount": "44.91"
+    }
+  ]
+}
+```
+
+- Una fila por producto con líneas en el periodo; `orders` cuenta pedidos distintos.
+- `line_amount` es `orderqty * unitprice * (1 - unitpricediscount)` sumado, calculado
+  porque el port no incluye la columna `linetotal`. Los importes están **en la moneda de
+  cada pedido**: AdventureWorks mezcla monedas y la API no las convierte, por eso el orden
+  es por `units_sold` descendente y no por importe.
+- Un producto sin ventas en el periodo no aparece; un `product_id` inexistente devuelve
+  una lista vacía, no un `404`.
+- El conjunto histórico abarca **2011-05-31 → 2014-06-30**; el último trimestre completo
+  es **2014-04-01 → 2014-06-30**. La consulta de referencia es
+  `database/scripts/referencia/05_top_vendidos_trimestre.sql`.
+- Errores: `400 validation_error` (falta una fecha, fecha inválida, periodo invertido o
+  mayor de 366 días, `product_id` o página inválidos); `403 not_authenticated` sin sesión.
+
+### `GET /api/purchase-orders/`
+
+Órdenes de compra históricas con su estado, total y unidades agregadas. Exige sesión.
+Lee `purchasing.purchaseorderheader` y `purchasing.purchaseorderdetail`.
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `pending` | booleano | `true` devuelve los estados 1 (pendiente) y 2 (aprobada); `false`, los estados 3 (rechazada) y 4 (completa). |
+| `status` | entero 1–4 | Filtra un código de estado concreto; se puede combinar con `pending`. |
+| `vendor_id` | entero ≥ 1 | Limita a un proveedor. |
+| `date_from` · `date_to` | fecha ISO | Rango de fecha de la orden; se envían **juntos** y no superan 366 días. |
+| `page` · `page_size` | entero | Paginación estándar: 20 por defecto, máximo 100. |
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 4009,
+      "order_date": "2013-11-09T00:00:00Z",
+      "ship_date": "2013-12-04T00:00:00Z",
+      "vendor": {"id": 1546, "name": "Green Lake Bike Company"},
+      "status": 2,
+      "status_label": "Aprobada",
+      "total": "16406.50",
+      "units_ordered": 1500,
+      "units_received": 1500
+    }
+  ]
+}
+```
+
+- `status_label` es la etiqueta legible del código (no existe texto de estado en el
+  origen). `total` se reconstruye como `subtotal + taxamt + freight` porque el port no
+  tiene la columna calculada `totaldue`.
+- `units_ordered` y `units_received` suman las líneas; una orden sin líneas devuelve 0.
+  `receivedqty` no tiene fracciones en el dump, así que se expone como entero.
+- Orden descendente por `order_date` y, dentro del mismo día, por identificador.
+- Errores: `400 validation_error` (`status` fuera de 1–4, `vendor_id` o página inválidos,
+  sólo una de las dos fechas, periodo invertido o mayor de 366 días);
+  `403 not_authenticated` sin sesión. La consulta de referencia es
+  `database/scripts/referencia/06_ordenes_compra_pendientes.sql`.
+
+### `GET /api/suppliers/`
+
+Proveedores con su tiempo de entrega declarado e histórico. Exige sesión. Lee
+`purchasing.vendor`, `purchasing.productvendor` y `purchasing.purchaseorderheader`.
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `active` | booleano | Filtra por `purchasing.vendor.activeflag`. |
+| `search` | string, máx. 100 | Busca en el nombre sin distinguir mayúsculas. |
+| `page` · `page_size` | entero | Paginación estándar: 20 por defecto, máximo 100. |
+
+```json
+{
+  "count": 5,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1546,
+      "name": "Green Lake Bike Company",
+      "account_number": "GREENLA0001",
+      "credit_rating": 1,
+      "preferred": true,
+      "active": true,
+      "product_count": 3,
+      "average_lead_time_days": "45.0",
+      "min_lead_time_days": 45,
+      "max_lead_time_days": 45,
+      "historical_average_lead_time_days": "25.0"
+    }
+  ]
+}
+```
+
+- **Dos métricas distintas, etiquetadas por separado.** `average_lead_time_days`,
+  `min_lead_time_days` y `max_lead_time_days` son el **lead time declarado** por par
+  producto–proveedor (`productvendor.averageleadtime`), agregado por proveedor.
+  `historical_average_lead_time_days` es el promedio real de `shipdate - orderdate` de sus
+  órdenes de compra (en días, un decimal).
+- El histórico no sirve para ordenar proveedores: 4 000 de 4 012 órdenes tienen una
+  diferencia de 9 días y sólo 12 de 25, por eso el contrato expone el valor declarado como
+  principal. No se inventa un lead time único por proveedor.
+- Un proveedor sin enlaces de producto devuelve `product_count: 0` y `null` en las métricas
+  declaradas; uno sin órdenes devuelve `null` en el histórico. No se ocultan proveedores
+  inactivos ni sin datos.
+- Orden alfabético por nombre. La consulta de referencia es
+  `database/scripts/referencia/07_proveedores_tiempo_entrega.sql`.
+- Errores: `400 validation_error` (`active` o `search` inválidos, página inválida);
+  `403 not_authenticated` sin sesión.
+
 ### `POST /api/agent/chat/`
 
 Exige sesión y token CSRF. Envía un mensaje al agente conversacional y devuelve su

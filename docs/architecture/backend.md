@@ -233,3 +233,28 @@ saldo. La infraestructura de pruebas de AdventureWorks pasa a
 `productinventory` y `transactionhistory`.
 **No incluye** la interfaz de inventario ni de movimientos (H12/H13), las herramientas del
 agente (H17), ventas (H10) ni el dashboard (H14).
+
+## Alcance de H10
+
+Incluye `GET /api/sales/` (ventas agregadas por producto en un periodo inclusivo de como
+máximo 366 días), `GET /api/purchase-orders/` (órdenes de compra con estado, total
+reconstruido y unidades agregadas, con filtro de negocio `pending` para los estados 1 y 2) y
+`GET /api/suppliers/` (proveedores con lead time declarado e histórico por separado). Añade
+los selectores de `sales`, `purchasing` y `suppliers`, las vistas delgadas y las pruebas
+contra las consultas de referencia `05`, `06` y `07`.
+
+Decisiones de contrato: el periodo se valida con `apps/core/periods.py`
+(`MAX_PERIOD_DAYS = 366`, límites inclusivos); los importes de venta se calculan como
+`orderqty * unitprice * (1 - unitpricediscount)` y **no** se convierten monedas, por eso el
+orden es por unidades; el total de una orden de compra se reconstruye como
+`subtotal + taxamt + freight`; y el lead time declarado (`productvendor.averageleadtime`) se
+expone aparte del histórico (`shipdate - orderdate`) para no confundirlos. Los parámetros
+booleanos de consulta usan `apps/core/serializers.py::QueryBooleanField`, porque DRF
+interpreta un `QueryDict` como formulario HTML y convertiría un booleano ausente en `False`.
+
+La infraestructura de pruebas se amplía con `shipmethod`, `vendor`, `productvendor`,
+`purchaseorderheader/detail` y `salesorderheader/detail`, y crea los esquemas
+`purchasing`/`sales` además de `production`.
+
+**No incluye** la interfaz de ventas, compras o proveedores (H12/H13/H25), las herramientas
+del agente (H17), la lógica difusa de riesgo (H23) ni el pronóstico (H24).
