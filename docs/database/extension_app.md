@@ -23,6 +23,9 @@ El esquema pertenece a `app_user`; `aw_reader` no tiene acceso a él.
 | `app.app_configuracion_riesgo` | `risk` | `ConfiguracionRiesgo` | Umbrales del motor difuso; una sola configuración activa. |
 | `app.app_evaluacion_riesgo` | `risk` | `EvaluacionRiesgo` | Evaluaciones conservadas para explicar y auditar el riesgo. |
 | `app.app_pronostico` | `forecasting` | `Pronostico` | Resultados de pronóstico con método, ventana, horizonte y fecha. |
+| `app.app_conversacion` | `assistant` | `Conversacion` | Conversaciones de cada usuario con el agente (H18). |
+| `app.app_mensaje` | `assistant` | `Mensaje` | Mensajes del usuario y del asistente (H18). |
+| `app.app_evento_agente` | `assistant` | `EventoAgente` | Auditoría de cada llamada a herramienta del agente (H18). |
 
 ### `app.app_lote`
 
@@ -94,6 +97,44 @@ anteriores se conservan con `activo = False`.
 | `ventana` | smallint | sí | Periodos usados; nulo si el método no la requiere |
 | `created_at` | timestamptz | no | Auditoría |
 
+### `app.app_conversacion`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | uuid | no | PK; es el `conversation_id` de la API |
+| `usuario_id` | bigint | no | FK al usuario de Django (`ON DELETE CASCADE`) |
+| `titulo` | varchar(120) | no | Primera línea del primer mensaje (máx. 80 caracteres); puede ser vacío |
+| `created_at` | timestamptz | no | Índice `app_conv_usuario_fecha_idx` (`usuario_id, created_at DESC`) |
+
+### `app.app_mensaje`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `conversacion_id` | uuid | no | FK a `app_conversacion` (`ON DELETE CASCADE`) |
+| `rol` | varchar(10) | no | `user`, `assistant` (`CHECK app_mensaje_rol_valido`) |
+| `contenido` | text | no | Texto del mensaje o de la respuesta |
+| `created_at` | timestamptz | no | Índice `app_mensaje_conv_fecha_idx` (`conversacion_id, created_at`) |
+
+### `app.app_evento_agente`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `mensaje_id` | bigint | no | FK al mensaje del asistente que originó la llamada |
+| `orden` | smallint | no | Posición de la llamada; único por mensaje (`app_evento_mensaje_orden`) |
+| `herramienta` | varchar(60) | no | Nombre de la herramienta; índice |
+| `argumentos_resumidos` | jsonb | no | Argumentos pedidos por el modelo, acotados y con claves secretas ocultas |
+| `resultado_resumido` | jsonb | no | `ok`, `total`, `mostrados`, `truncado` y `error`; nunca las filas |
+| `ok` | boolean | no | Si la herramienta devolvió datos; índice |
+| `fuente` | varchar(200) | no | Tablas consultadas, p. ej. `AdventureWorks · purchasing.vendor` |
+| `duracion_ms` | integer | no | Validación y ejecución; `0` si LangChain rechazó los argumentos antes de ejecutar |
+| `created_at` | timestamptz | no | Índice `app_evento_fecha_idx` |
+
+Sólo se guardan las respuestas correctas del agente, en una transacción. El registro se
+consulta en el admin de Django (`/admin/assistant/`), de solo lectura; sólo un superusuario
+puede borrar.
+
 ## Índices
 
 Todas las tablas tienen índices sobre `product_id`, `location_id`, sus fechas relevantes y
@@ -151,6 +192,9 @@ lote. Las alertas de desabasto, stock bajo y exceso se generan en H21.
   `app`, que las migraciones se aplicaron y que existen las restricciones e índices.
 - Cada app de extensión prueba sus `CHECK`, unicidad y valores válidos en
   `apps/*/tests/test_models.py`.
+- `apps/assistant/tests/test_audit.py` cubre el registro de conversaciones, mensajes y
+  eventos, los resúmenes sin secretos, el aislamiento por usuario de la API de historial y
+  el admin de solo lectura.
 - `apps/lots/tests/test_lots_api.py` cubre el CRUD, los permisos por rol, CSRF, la validación
   de producto/ubicación, la unicidad del código y los estados de caducidad.
   `apps/lots/tests/test_seed_lots.py` prueba el comando de demostración y

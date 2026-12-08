@@ -10,6 +10,9 @@ EXTENSION_TABLES = {
     "app_configuracion_riesgo",
     "app_evaluacion_riesgo",
     "app_pronostico",
+    "app_conversacion",
+    "app_mensaje",
+    "app_evento_agente",
 }
 
 EXPECTED_CHECK_CONSTRAINTS = {
@@ -38,6 +41,7 @@ EXPECTED_CHECK_CONSTRAINTS = {
         "app_pronostico_metodo_valido",
         "app_pronostico_ventana_positiva",
     },
+    "app_mensaje": {"app_mensaje_rol_valido"},
 }
 
 EXPECTED_INDEXES = {
@@ -68,6 +72,14 @@ EXPECTED_INDEXES = {
         "app_pronostico_ubicacion_idx",
         "app_pronostico_fecha_idx",
         "app_pronostico_prod_ubic_idx",
+    },
+    "app_conversacion": {"app_conv_usuario_fecha_idx"},
+    "app_mensaje": {"app_mensaje_conv_fecha_idx"},
+    "app_evento_agente": {
+        "app_evento_herramienta_idx",
+        "app_evento_fecha_idx",
+        "app_evento_ok_idx",
+        "app_evento_mensaje_orden",
     },
 }
 
@@ -113,5 +125,5 @@ def test_extension_migrations_are_applied():
     executor = MigrationExecutor(connection)
     applied = set(executor.loader.applied_migrations)
     assert ("core", "0001_crear_esquema_app") in applied
-    for app_label in ("alerts", "forecasting", "lots", "risk"):
+    for app_label in ("alerts", "assistant", "forecasting", "lots", "risk"):
         assert (app_label, "0001_initial") in applied

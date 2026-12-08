@@ -95,18 +95,27 @@ def test_chat_returns_contract_with_generated_conversation_id(client, user):
     assert created_at.tzinfo is not None
 
 
-def test_chat_echoes_provided_conversation_id(client, user):
+def test_chat_continues_an_existing_conversation(client, user):
     token = authenticate(client, user)
-    conversation_id = uuid.uuid4()
+    first = post_chat(client, token, {"message": "Hola"}).json()
 
     response = post_chat(
         client,
         token,
-        {"conversation_id": str(conversation_id), "message": "Hola"},
+        {"conversation_id": first["conversation_id"], "message": "¿Y ahora?"},
     )
 
     assert response.status_code == 200
-    assert response.json()["conversation_id"] == str(conversation_id)
+    assert response.json()["conversation_id"] == first["conversation_id"]
+
+
+def test_chat_with_unknown_conversation_id_returns_not_found(client, user):
+    token = authenticate(client, user)
+
+    response = post_chat(client, token, {"conversation_id": str(uuid.uuid4()), "message": "Hola"})
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
 
 
 def test_chat_accepts_null_conversation_id(client, user):

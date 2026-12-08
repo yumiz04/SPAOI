@@ -6,6 +6,12 @@ qué herramienta llamar; las herramientas validan sus argumentos, consultan los
 selectores de dominio y devuelven ``{ok, data, filtros, fuente, error}``. La
 respuesta incluye los resultados (``data.items``), las herramientas usadas y
 las fuentes citables.
+
+Con un usuario, cada respuesta exitosa se registra (H18) en una sola
+transacción: la conversación (nueva o existente), el mensaje del usuario, el
+del asistente y un ``EventoAgente`` por llamada a herramienta con argumentos y
+resultado resumidos y su duración. Las respuestas fallidas no se guardan; sólo
+se registran en el log sin detalles.
 """
 
 from __future__ import annotations
@@ -17,12 +23,15 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from django.db import transaction
 from django.utils import timezone
 from langchain.agents import create_agent
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
+from apps.assistant.audit import summarize_arguments, summarize_result
 from apps.assistant.exceptions import AgentUnavailable, ProviderConfigurationError
+from apps.assistant.models import Conversacion, EventoAgente, Mensaje
 from apps.assistant.prompts import SYSTEM_PROMPT
 from apps.assistant.providers.base import LLMProvider, extract_text
 from apps.assistant.providers.factory import build_provider
@@ -32,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 # Pasos máximos del grafo (llamadas al modelo + herramientas) por mensaje.
 MAX_AGENT_STEPS = 12
+# Longitud del título derivado del primer mensaje.
+TITLE_LENGTH = 80
 
 
 @dataclass(frozen=True)
@@ -46,10 +57,19 @@ class ChatResult:
     sources: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class _ToolCall:
+    herramienta: str
+    argumentos: Any
+    resultado: dict[str, Any]
+    duracion_ms: int
+
+
 @dataclass
 class _Trace:
     answer: str
     items: list[dict[str, Any]] = field(default_factory=list)
+    calls: list[_ToolCall] = field(default_factory=list)
     tools_used: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
 
@@ -60,7 +80,19 @@ class AgentService:
     def __init__(self, provider: LLMProvider | None = None) -> None:
         self._provider = provider
 
-    def chat(self, *, message: str, conversation_id: UUID | None = None) -> ChatResult:
+    def chat(
+        self,
+        *,
+        message: str,
+        user: Any | None = None,
+        conversation: Conversacion | None = None,
+    ) -> ChatResult:
+        """Responde ``message``; con ``user`` registra el intercambio.
+
+        ``conversation`` debe pertenecer a ``user`` (la vista la obtiene con
+        ``selectors.get_conversation``); sin ella se crea una nueva. Sin usuario
+        no se persiste nada (uso en pruebas unitarias del servicio).
+        """
         try:
             provider = self._provider or build_provider()
         except ProviderConfigurationError as exc:
@@ -85,11 +117,17 @@ class AgentService:
             logger.error("El proveedor LLM %s devolvió una respuesta vacía.", provider.name)
             raise AgentUnavailable()
 
-        # La persistencia de la conversación llega en H18.
+        if user is None:
+            conversation_id: UUID = conversation.id if conversation else uuid4()
+            created_at = timezone.now()
+        else:
+            conversation, reply = _record_exchange(user, conversation, message, trace)
+            conversation_id, created_at = conversation.id, reply.created_at
+
         return ChatResult(
-            conversation_id=conversation_id or uuid4(),
+            conversation_id=conversation_id,
             answer=trace.answer,
-            created_at=timezone.now(),
+            created_at=created_at,
             data={"items": trace.items},
             tools_used=trace.tools_used,
             sources=trace.sources,
@@ -109,10 +147,61 @@ class AgentService:
         return _trace_from_messages(state["messages"])
 
 
+def _title_from(message: str) -> str:
+    line = message.strip().splitlines()[0].strip() if message.strip() else ""
+    return line if len(line) <= TITLE_LENGTH else f"{line[: TITLE_LENGTH - 1]}…"
+
+
+@transaction.atomic
+def _record_exchange(
+    user: Any, conversation: Conversacion | None, message: str, trace: _Trace
+) -> tuple[Conversacion, Mensaje]:
+    """Guarda el turno del usuario, la respuesta y la auditoría de herramientas."""
+    if conversation is None:
+        conversation = Conversacion.objects.create(usuario=user, titulo=_title_from(message))
+    Mensaje.objects.create(conversacion=conversation, rol=Mensaje.Rol.USUARIO, contenido=message)
+    reply = Mensaje.objects.create(
+        conversacion=conversation, rol=Mensaje.Rol.ASISTENTE, contenido=trace.answer
+    )
+    EventoAgente.objects.bulk_create(
+        EventoAgente(
+            mensaje=reply,
+            orden=index,
+            herramienta=call.herramienta[:60],
+            argumentos_resumidos=summarize_arguments(call.argumentos),
+            resultado_resumido=summarize_result(call.resultado),
+            ok=bool(call.resultado.get("ok")),
+            fuente=str(call.resultado.get("fuente") or "")[:200],
+            duracion_ms=call.duracion_ms,
+        )
+        for index, call in enumerate(trace.calls, start=1)
+    )
+    logger.info(
+        "Conversación %s: respuesta registrada con %s llamadas a herramientas.",
+        conversation.id,
+        len(trace.calls),
+    )
+    return conversation, reply
+
+
+def _duration_ms(message: ToolMessage) -> int:
+    artifact = message.artifact if isinstance(message.artifact, dict) else {}
+    value = artifact.get("duracion_ms")
+    # Sin artefacto, LangChain rechazó los argumentos antes de ejecutar la herramienta.
+    return max(int(value), 0) if isinstance(value, int | float) else 0
+
+
 def _trace_from_messages(messages: list[BaseMessage]) -> _Trace:
     """Respuesta final y resultados de herramientas de una ejecución del agente."""
     final = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
     trace = _Trace(answer=extract_text(final) if final is not None else "")
+    requested = {
+        call["id"]: call.get("args")
+        for msg in messages
+        if isinstance(msg, AIMessage)
+        for call in msg.tool_calls
+        if call.get("id")
+    }
     for msg in messages:
         if not isinstance(msg, ToolMessage):
             continue
@@ -127,6 +216,14 @@ def _trace_from_messages(messages: list[BaseMessage]) -> _Trace:
             # Un error que la capa de herramientas no pudo estructurar.
             result = {"ok": False, "data": None, "filtros": {}, "fuente": None, "error": None}
         trace.items.append({"herramienta": name, **result})
+        trace.calls.append(
+            _ToolCall(
+                herramienta=name,
+                argumentos=requested.get(msg.tool_call_id),
+                resultado=result,
+                duracion_ms=_duration_ms(msg),
+            )
+        )
         source = result.get("fuente")
         if result.get("ok") and source and source not in trace.sources:
             trace.sources.append(source)

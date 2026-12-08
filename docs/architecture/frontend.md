@@ -239,3 +239,4 @@ El detalle de una conversación se solicita a `/api/agent/conversations/{id}/`; 
 pertenecen a la persistencia de H18. Mientras no estén disponibles, el panel muestra un aviso
 y no bloquea el chat. **No incluye** la ejecución real de herramientas (H17), la persistencia
 y auditoría del backend (H18), RAG (H19–H20) ni el motor de reglas y Bayes (H21–H22).
+Desde H18 ambos recursos existen, así que el panel muestra el historial guardado.

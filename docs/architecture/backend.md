@@ -147,8 +147,8 @@ assistant/
   devuelve `{conversation_id, answer, data, tools_used, sources, created_at}`. Si el
   proveedor falla o está mal configurado responde `503 agent_unavailable` sin trazas.
 - En H15 no hay herramientas ni persistencia: `tools_used`, `sources` y `data.items` van
-  vacíos y `conversation_id` no recupera historial. H17 añade herramientas y H18 la
-  auditoría (`app_conversacion`, `app_mensaje`, `app_evento_agente`).
+  vacíos. H17 añade herramientas y H18 la persistencia y auditoría (`app_conversacion`,
+  `app_mensaje`, `app_evento_agente`; ver «Alcance de H18»).
 
 ## Errores, paginación y OpenAPI
 
@@ -333,3 +333,29 @@ contienen sentencias SQL.
 
 **No incluye** la persistencia de conversaciones ni la auditoría de llamadas (H18), RAG
 (H19–H20), riesgo (H22) ni pronósticos.
+
+## Alcance de H18
+
+Registro de conversaciones y auditoría del agente en `apps/assistant`:
+
+- `models.py`: `Conversacion` (`app.app_conversacion`, id UUID, usuario, título,
+  `created_at`), `Mensaje` (`app.app_mensaje`, rol `user`/`assistant` con `CHECK`) y
+  `EventoAgente` (`app.app_evento_agente`: mensaje del asistente, orden, herramienta,
+  `argumentos_resumidos`, `resultado_resumido`, `ok`, `fuente`, `duracion_ms`). Migración
+  `0001_initial`, que depende de la creación del esquema `app`.
+- `tools/registry.py`: cada herramienta devuelve, además del contenido para el modelo, un
+  artefacto `{duracion_ms}` (`response_format="content_and_artifact"`) que no llega al LLM.
+- `audit.py`: resume argumentos (textos de máximo 200 caracteres, listas de 20 elementos,
+  profundidad 3 y claves con aspecto de secreto como `[oculto]`) y resultados (`ok`, `total`,
+  `mostrados`, `truncado`, `error`; nunca `resultados`).
+- `services.py`: con usuario, `AgentService.chat` guarda en una transacción la conversación,
+  ambos mensajes y un evento por llamada, en orden. Las respuestas fallidas no se guardan.
+- `selectors.py` y las vistas `ConversationListView` / `ConversationDetailView`:
+  `GET /api/agent/conversations/` y `/{id}/` filtran siempre por el usuario; una
+  conversación ajena es `404`, igual que en `POST /api/agent/chat/`.
+- `admin.py`: conversaciones (con mensajes en línea), mensajes (con eventos en línea) y
+  eventos con filtros por herramienta, resultado y fecha. Es de solo lectura; sólo un
+  superusuario puede borrar.
+
+Pruebas en `apps/assistant/tests/test_audit.py`. El agente aún no recibe los turnos
+anteriores como contexto. **No incluye** RAG (H19–H20) ni LangGraph con memoria (H26).

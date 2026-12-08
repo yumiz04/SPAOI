@@ -58,14 +58,15 @@ def test_service_generates_conversation_id_when_missing():
     assert result.created_at.tzinfo is not None
 
 
-def test_service_keeps_provided_conversation_id():
-    conversation_id = uuid.uuid4()
+def test_service_without_user_does_not_persist(monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("sin usuario no se registra la conversación")
 
-    result = AgentService(provider=RecordingProvider()).chat(
-        message="Hola", conversation_id=conversation_id
-    )
+    monkeypatch.setattr("apps.assistant.services._record_exchange", fail)
 
-    assert result.conversation_id == conversation_id
+    result = AgentService(provider=RecordingProvider()).chat(message="Hola")
+
+    assert isinstance(result.conversation_id, uuid.UUID)
 
 
 def test_service_maps_provider_error_to_agent_unavailable():

@@ -175,8 +175,12 @@ def run_tool(name: str, arguments: dict[str, Any] | None) -> ToolResult:
 
 
 def _as_langchain_tool(spec: ToolSpec) -> BaseTool:
-    def invoke(**arguments: Any) -> str:
-        return run_tool(spec.name, arguments).to_json()
+    def invoke(**arguments: Any) -> tuple[str, dict[str, int]]:
+        # El artefacto viaja en ``ToolMessage.artifact``: no llega al modelo y
+        # sirve para auditar la duración de la llamada (H18).
+        started = time.perf_counter()
+        content = run_tool(spec.name, arguments).to_json()
+        return content, {"duracion_ms": round((time.perf_counter() - started) * 1000)}
 
     def on_invalid_arguments(exc: ValidationError) -> str:
         return ToolResult(ok=False, fuente=spec.fuente, error=_validation_message(exc)).to_json()
@@ -187,6 +191,7 @@ def _as_langchain_tool(spec: ToolSpec) -> BaseTool:
         description=spec.description,
         args_schema=spec.schema,
         handle_validation_error=on_invalid_arguments,
+        response_format="content_and_artifact",
     )
 
 

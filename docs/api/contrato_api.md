@@ -694,7 +694,7 @@ Solicitud:
 
 | Campo | Tipo | Obligatorio | Descripción |
 |---|---|---|---|
-| `conversation_id` | UUID o `null` | No | Identificador de la conversación. Si se omite se genera uno nuevo. |
+| `conversation_id` | UUID o `null` | No | Conversación del usuario a la que se agrega el mensaje. Si se omite se crea una nueva y se devuelve su id. |
 | `message` | string, 1–4000 caracteres | Sí | Mensaje del usuario; no puede estar vacío. |
 
 Respuesta `200`:
@@ -747,24 +747,26 @@ Respuesta `200`:
 - `tools_used` lista las herramientas llamadas (sin repetir) y `sources` las fuentes de las
   llamadas correctas. Si el agente supera 12 pasos sin responder, se devuelve `503
   agent_unavailable`.
-- **Aún no se persisten conversaciones** (H18): `conversation_id` se conserva tal cual pero
-  no recupera historial.
+- **Registro (H18).** Cada respuesta correcta se guarda en una transacción: la conversación
+  (`app_conversacion`, título = primera línea del primer mensaje, máximo 80 caracteres), el
+  mensaje del usuario y el del asistente (`app_mensaje`) y un evento por llamada a
+  herramienta (`app_evento_agente`) con argumentos y resultado resumidos y la duración. Una
+  respuesta fallida (`503`) no se guarda. `created_at` es la fecha del mensaje guardado.
+  El agente responde cada mensaje sin el contexto de los turnos anteriores; el historial es
+  para consulta y auditoría.
 - Errores: `400 validation_error` (mensaje vacío, demasiado largo o `conversation_id`
-  inválido), `403 not_authenticated` o `csrf_failed`, y `503 agent_unavailable` si el
-  proveedor no está configurado o falla. El detalle interno del fallo nunca se expone.
+  inválido), `403 not_authenticated` o `csrf_failed`, `404 not_found` si `conversation_id`
+  no existe o pertenece a otro usuario, y `503 agent_unavailable` si el proveedor no está
+  configurado o falla. El detalle interno del fallo nunca se expone.
 
-Se documentarán aquí al implementarse: riesgo, pronóstico, proveedores, documentos e
-historial de conversaciones (H18–H28).
+Se documentarán aquí al implementarse: riesgo, pronóstico y documentos (H19–H28).
 
 ### `GET /api/agent/conversations/`
 
-> **Estado:** contrato acordado para H18. La interfaz de H16 ya lo consume; si el recurso
-> todavía no existe, el panel de historial muestra un aviso y conserva las conversaciones de
-> la sesión en memoria.
-
-Exige sesión. Devuelve las conversaciones del usuario autenticado con el envelope de lista
-paginada (`page`, `page_size`). Los elementos corresponden a `app_conversacion`
-(`id`, usuario, `titulo`, `created_at`).
+Implementado en H18. Exige sesión. Devuelve **sólo** las conversaciones del usuario
+autenticado, de la más reciente a la más antigua, con el envelope de lista paginada (`page`,
+`page_size`). Los elementos corresponden a `app_conversacion` (`id`, `titulo`,
+`created_at`).
 
 ```json
 {
@@ -783,11 +785,13 @@ paginada (`page`, `page_size`). Los elementos corresponden a `app_conversacion`
 
 ### `GET /api/agent/conversations/{id}/`
 
-> **Estado:** contrato acordado para H18; H16 lo usa al seleccionar una conversación.
-
-Exige sesión y que la conversación pertenezca al usuario. Devuelve el detalle con sus
-mensajes (`app_mensaje`: `id`, `rol`, `contenido`, `created_at`). `role` es `user` o
-`assistant`; `tools_used` y `sources` son opcionales.
+Implementado en H18; la interfaz de H16 lo usa al seleccionar una conversación. Exige
+sesión y que la conversación pertenezca al usuario. Devuelve el detalle con sus mensajes en
+orden cronológico (`app_mensaje`: `id`, `rol`, `contenido`, `created_at`). `role` es `user`
+o `assistant`; sólo los mensajes del asistente traen `tools_used` (herramientas llamadas, sin
+repetir) y `sources` (fuentes de las llamadas correctas), derivados de `app_evento_agente`.
+Los resultados completos de las herramientas no se guardan, así que el detalle no incluye
+`data`.
 
 ```json
 {

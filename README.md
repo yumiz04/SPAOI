@@ -124,8 +124,10 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   alertas se generan con `generate_expiry_alerts`.
 - Agente: `POST /api/agent/chat/` requiere sesión y CSRF. `LLM_PROVIDER` elige
   `gemini`, `ollama`, `openrouter` o `fake`; por defecto `fake`, que responde sin claves ni
-  cuota. Con un proveedor real el agente usa las herramientas de consulta (H17); el historial
-  llega en H18.
+  cuota. Con un proveedor real el agente usa las herramientas de consulta (H17). Cada respuesta
+  se registra (H18): `GET /api/agent/conversations/` y `/{id}/` devuelven el historial del
+  usuario y el admin de Django (`/admin/assistant/`) muestra la auditoría de llamadas a
+  herramientas.
 
 ### Frontend
 
