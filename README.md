@@ -176,6 +176,16 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```
 
   Detalle en `docs/ai-evaluation/pronostico_demanda.md`.
+- Evaluación del agente (H28): un dataset versionado de 41 preguntas por función mide la
+  selección de herramienta, los argumentos, la fundamentación, la abstención y la ejecución
+  (§13.2), y compara un modelo remoto con uno local:
+
+  ```bash
+  docker compose exec backend python manage.py evaluate_agent --provider gemini --output apps/assistant/evaluation/resultados/gemini.json
+  docker compose exec backend python manage.py evaluate_agent --compare <resultado1.json> <resultado2.json>
+  ```
+
+  Detalle en `docs/ai-evaluation/evaluacion_agente.md`.
 - Vistas de riesgo y pronóstico (H25):
   - `/risks` lista las evaluaciones con su nivel, filtros y un panel que explica variables,
     pertenencias, reglas activadas y datos faltantes.

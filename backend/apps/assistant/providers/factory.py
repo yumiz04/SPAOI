@@ -11,13 +11,15 @@ from apps.assistant.providers.fake import FakeChatModel
 SUPPORTED_PROVIDERS = ("gemini", "ollama", "openrouter", "fake")
 
 
-def build_provider() -> LLMProvider:
-    """Devuelve el proveedor configurado en `settings.LLM_PROVIDER`.
+def build_provider(name: str | None = None) -> LLMProvider:
+    """Devuelve el proveedor ``name`` o, sin él, el de `settings.LLM_PROVIDER`.
 
-    Las importaciones de cada integración son perezosas: un proveedor mal
-    configurado no debe impedir que el resto de la aplicación arranque.
+    ``name`` permite a la evaluación del agente (H28) comparar proveedores sin
+    cambiar la configuración. Las importaciones de cada integración son
+    perezosas: un proveedor mal configurado no debe impedir que el resto de la
+    aplicación arranque.
     """
-    name = settings.LLM_PROVIDER
+    name = (name or settings.LLM_PROVIDER).strip().lower()
 
     if name == "fake":
         return LangChainProvider(name="fake", model="fake", chat_model=FakeChatModel())
