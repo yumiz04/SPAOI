@@ -1,0 +1,116 @@
+# Extensión `app` — tablas propias del sistema
+
+AdventureWorks no representa lotes con caducidad, alertas, configuración de riesgo,
+pronósticos ni evaluaciones. Esos datos viven en el esquema PostgreSQL **`app`** y se
+administran con migraciones de Django; las tablas originales de AdventureWorks nunca se
+modifican (`AGENTS.md`).
+
+## Creación del esquema
+
+`apps/core/migrations/0001_crear_esquema_app.py` ejecuta `CREATE SCHEMA IF NOT EXISTS app`
+antes de las migraciones de las apps de extensión, que dependen de ella. No se crea desde
+`database/scripts/init/` porque esas secuencias solo se ejecutan al vaciar el volumen y la
+base de pruebas también necesita el esquema.
+
+El esquema pertenece a `app_user`; `aw_reader` no tiene acceso a él.
+
+## Tablas
+
+| Tabla | App Django | Modelo | Propósito |
+|---|---|---|---|
+| `app.app_lote` | `lots` | `Lote` | Lotes registrados por el usuario, con caducidad opcional y cantidad restante. |
+| `app.app_alerta` | `alerts` | `Alerta` | Alertas operativas por producto y ubicación. |
+| `app.app_configuracion_riesgo` | `risk` | `ConfiguracionRiesgo` | Umbrales del motor difuso; una sola configuración activa. |
+| `app.app_evaluacion_riesgo` | `risk` | `EvaluacionRiesgo` | Evaluaciones conservadas para explicar y auditar el riesgo. |
+| `app.app_pronostico` | `forecasting` | `Pronostico` | Resultados de pronóstico con método, ventana, horizonte y fecha. |
+
+### `app.app_lote`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK autoincremental |
+| `product_id` | integer | no | `productid` lógico de AdventureWorks |
+| `location_id` | integer | no | `locationid` lógico de AdventureWorks |
+| `codigo_lote` | varchar(50) | no | Único por producto y ubicación |
+| `fecha_ingreso` | timestamptz | no | Por defecto, fecha de registro |
+| `fecha_caducidad` | timestamptz | sí | No se infiere si no fue registrada |
+| `cantidad` | integer | no | **Cantidad restante**, no inicial |
+| `created_at` / `updated_at` | timestamptz | no | Auditoría |
+
+Restricciones: `cantidad >= 0`, `fecha_caducidad >= fecha_ingreso` (o nula) y
+`(product_id, location_id, codigo_lote)` único.
+
+### `app.app_alerta`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `product_id` / `location_id` | integer | no | Referencias lógicas a AdventureWorks |
+| `tipo` | varchar(20) | no | `caducidad`, `desabasto`, `stock_bajo`, `exceso` |
+| `severidad` | varchar(10) | no | `baja`, `media`, `alta`, `critica` |
+| `mensaje` | text | no | Texto para el usuario |
+| `estado` | varchar(12) | no | `pendiente` (por defecto), `revisada`, `resuelta` |
+| `created_at` / `updated_at` | timestamptz | no | Auditoría |
+
+Restricciones `CHECK` para `tipo`, `severidad` y `estado`.
+
+### `app.app_configuracion_riesgo`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `cobertura_baja` | numeric(6,2) | no | Días |
+| `cobertura_critica` | numeric(6,2) | no | Días; debe ser ≤ `cobertura_baja` |
+| `variabilidad_alta` | numeric(6,2) | no | Coeficiente de variación |
+| `activo` | boolean | no | `True` por defecto |
+| `created_at` / `updated_at` | timestamptz | no | Auditoría |
+
+Restricciones: umbrales no negativos, `cobertura_critica <= cobertura_baja` y un índice
+único parcial que garantiza **una sola configuración activa**. Las configuraciones
+anteriores se conservan con `activo = False`.
+
+### `app.app_evaluacion_riesgo`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `product_id` / `location_id` | integer | no | Referencias lógicas a AdventureWorks |
+| `fecha` | timestamptz | no | Fecha del cálculo |
+| `score` | numeric(5,2) | no | 0–100 |
+| `nivel` | varchar(6) | no | `bajo` (0–34), `medio` (35–69), `alto` (70–100) |
+| `explicacion` | text | no | Variables, reglas y datos faltantes en texto |
+| `created_at` | timestamptz | no | Auditoría |
+
+### `app.app_pronostico`
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | bigint | no | PK |
+| `product_id` / `location_id` | integer | no | Referencias lógicas a AdventureWorks |
+| `fecha_generacion` | timestamptz | no | Por defecto, fecha de registro |
+| `horizonte` | smallint | no | Días hacia adelante; > 0 |
+| `demanda_estimada` | numeric(12,2) | no | ≥ 0 |
+| `metodo` | varchar(20) | no | `promedio_movil`, `ingenuo` |
+| `ventana` | smallint | sí | Periodos usados; nulo si el método no la requiere |
+| `created_at` | timestamptz | no | Auditoría |
+
+## Índices
+
+Todas las tablas tienen índices sobre `product_id`, `location_id`, sus fechas relevantes y
+los campos de estado (`estado`, `nivel`). Las combinaciones más frecuentes
+(`product_id, location_id` y `estado, severidad`) también están cubiertas. Los nombres se
+declaran explícitamente en los modelos para que las migraciones sean estables.
+
+## Relación con AdventureWorks
+
+`product_id` y `location_id` son **referencias lógicas**, no claves foráneas: las tablas de
+AdventureWorks son `managed = False`, no se migran y no existen en la base de pruebas. La
+validación de que el producto o la ubicación existen se hace en los `selectors`/`services`
+antes de escribir, y las lecturas se combinan con los modelos de `catalog` e `inventory`.
+
+## Pruebas
+
+- `apps/core/tests/test_extension_schema.py` verifica que las tablas estén en el esquema
+  `app`, que las migraciones se aplicaron y que existen las restricciones e índices.
+- Cada app de extensión prueba sus `CHECK`, unicidad y valores válidos en
+  `apps/*/tests/test_models.py`.
