@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "apps.forecasting",
     "apps.documents",
     "apps.reasoning",
+    "apps.dashboard",
 ]
 
 MIDDLEWARE = [
@@ -218,6 +219,8 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    # Severidad compartida por el motor de reglas (`severidad`) y el dashboard (`severity`).
+    "ENUM_NAME_OVERRIDES": {"SeveridadEnum": ["baja", "media", "alta", "critica"]},
 }
 
 # --- Logging -------------------------------------------------------------

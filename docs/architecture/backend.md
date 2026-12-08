@@ -455,3 +455,23 @@ Pruebas en `apps/reasoning/tests/test_intent.py` y `apps/assistant/tests/test_se
 
 **No incluye** endpoints nuevos, la persistencia de la intención en la auditoría ni el
 reentrenamiento con conversaciones reales.
+
+## Alcance de H14 (backend)
+
+`apps/dashboard` expone `GET /api/dashboard/summary/` (sesión obligatoria, cualquier rol):
+
+- `services.py::build_summary` reúne los indicadores con los selectores de cada dominio:
+  `inventory_totals` y `products_below_safety_stock` (inventory), `expired_lots_with_stock`
+  (lots), `pending_alerts` y `pending_alert_counts` (nuevo `apps/alerts/selectors.py`),
+  `latest_high_risk` y `has_evaluations` (nuevo `apps/risk/selectors.py`) y
+  `list_purchase_orders(pending=True)` (purchasing).
+- Cada KPI y cada panel llevan `kind`. Los conteos y sumas son `calculo`, la lista de órdenes
+  es `historico` y aún no hay valores `pronostico`.
+- El riesgo alto toma la evaluación más reciente de cada par producto–ubicación. Si no hay
+  evaluaciones registradas (el motor difuso es H23), el KPI es `null` y el panel indica
+  `available: false`.
+- Los paneles muestran 5 filas y su total completo; los nombres de producto y ubicación se
+  hidratan en una consulta por recurso.
+
+Pruebas en `apps/dashboard/tests/test_dashboard_api.py`.
+

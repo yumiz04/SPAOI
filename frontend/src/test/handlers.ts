@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import type { AuthUser } from '../features/auth/types'
+import { DASHBOARD_SUMMARY } from './fixtures'
 
 const origin = window.location.origin
 
@@ -39,4 +40,6 @@ export const handlers = [
     return HttpResponse.json({ user: TEST_USER, csrfToken: 'rotated-csrf-token' })
   }),
   http.post(api('/api/auth/logout/'), () => new HttpResponse(null, { status: 204 })),
+  // Página de inicio tras el login: las pruebas que no la ejercitan reciben un resumen fijo.
+  http.get(api('/api/dashboard/summary/'), () => HttpResponse.json(DASHBOARD_SUMMARY)),
 ]
