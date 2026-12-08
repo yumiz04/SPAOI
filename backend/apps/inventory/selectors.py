@@ -11,8 +11,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet, Sum
 
+from apps.catalog.models import Product
 from apps.inventory.models import Location, ProductInventory, TransactionHistory
 
 # Cota de seguridad para el periodo de movimientos: un año. El dump histórico
@@ -83,3 +84,20 @@ def location_exists(location_id: int) -> bool:
 def locations_by_ids(location_ids: Iterable[int]) -> dict[int, Location]:
     """Hidrata ubicaciones en una sola consulta, indexadas por ``location_id``."""
     return Location.objects.in_bulk(list(location_ids))
+
+
+def products_below_safety_stock(*, product_id: int | None = None) -> QuerySet[Product]:
+    """Productos cuya existencia total es menor que su ``safetystocklevel``.
+
+    La existencia total suma todas las ubicaciones de ``productinventory``. Un
+    producto sin ninguna fila de existencia no aparece: no hay dato, no es
+    «stock cero» (su suma es NULL y no pasa el filtro). Anota ``total_quantity``.
+    """
+    queryset = Product.objects.all()
+    if product_id is not None:
+        queryset = queryset.filter(product_id=product_id)
+    return (
+        queryset.annotate(total_quantity=Sum("inventory_rows__quantity"))
+        .filter(total_quantity__lt=F("safety_stock_level"))
+        .order_by("total_quantity", "product_id")
+    )

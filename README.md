@@ -139,6 +139,10 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```bash
   docker compose exec backend python manage.py load_base_documents
   ```
+- Motor de reglas (H21): `GET /api/rules/` lista las reglas (lote vencido, existencia bajo
+  mínimo y orden de compra atrasada) y `GET /api/rules/findings/` devuelve sus hallazgos por
+  severidad; `fecha_referencia` fija el corte (los datos son de 2011–2014). El agente usa el
+  mismo motor con `evaluar_reglas_negocio`. Detalle en `docs/architecture/reglas_negocio.md`.
 
 ### Frontend
 

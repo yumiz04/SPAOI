@@ -224,7 +224,9 @@ docker compose exec backend python manage.py generate_expiry_alerts --days 15
   programador externo o el equipo.
 
 Las alertas son avisos para revisión humana y **no** modifican existencias ni la cantidad del
-lote. Las alertas de desabasto, stock bajo y exceso se generan en H21.
+lote. El motor de reglas (H21) detecta existencias bajo mínimo, lotes vencidos y órdenes de
+compra atrasadas como hallazgos calculados, sin persistirlos; generar alertas de desabasto,
+stock bajo y exceso en esta tabla está pendiente.
 
 ## Pruebas
 

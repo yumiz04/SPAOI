@@ -23,6 +23,8 @@ from apps.lots.selectors import list_lotes
 from apps.lots.serializers import LoteSerializer
 from apps.purchasing.selectors import list_purchase_orders
 from apps.purchasing.serializers import PurchaseOrderSerializer
+from apps.reasoning.serializers import FindingSerializer
+from apps.reasoning.services import evaluate_rules
 from apps.sales.selectors import list_sales, sales_trend
 from apps.sales.serializers import SalesSummarySerializer, SalesTrendPointSerializer
 from apps.suppliers.selectors import list_suppliers
@@ -37,6 +39,7 @@ from .schemas import (
     ConsultarOrdenesCompraArgs,
     ConsultarProveedoresArgs,
     ConsultarVentasArgs,
+    EvaluarReglasArgs,
 )
 
 Rows = list[dict[str, Any]]
@@ -212,3 +215,31 @@ def buscar_politicas_inventario(args: BuscarPoliticasArgs) -> Outcome:
     documents = list(dict.fromkeys(f"{row['documento']} v{row['version']}" for row in rows))
     extra = {"fuente": f"Documentos SPAOI: {', '.join(documents)}"} if documents else {}
     return rows, len(rows), notas, extra
+
+
+def evaluar_reglas_negocio(args: EvaluarReglasArgs) -> Outcome:
+    report = evaluate_rules(
+        reglas=[args.regla] if args.regla else None,
+        fecha_referencia=args.fecha_referencia,
+        product_id=args.producto_id,
+        location_id=args.ubicacion_id,
+        severidad=args.severidad,
+    )
+    rows = list(FindingSerializer(report.hallazgos[: args.limite], many=True).data)
+    notas = [
+        "Hallazgos calculados por el motor de reglas sobre datos históricos (cálculo, no "
+        "dato registrado): no modifican existencias, lotes ni órdenes.",
+        f"Fecha de referencia: {report.fecha_referencia.isoformat()}. Los datos de "
+        "AdventureWorks llegan hasta 2014, así que con la fecha de hoy las órdenes "
+        "pendientes aparecen muy atrasadas: dilo al presentar el resultado.",
+        "existencia_bajo_minimo compara la existencia actual con el nivel de seguridad y "
+        "no depende de la fecha de referencia.",
+        *report.notas,
+    ]
+    if not report.hallazgos:
+        notas.append("Ninguna regla detectó hallazgos con estos filtros: dilo explícitamente.")
+    extra = {
+        "fecha_referencia": report.fecha_referencia.isoformat(),
+        "resumen": report.resumen,
+    }
+    return rows, len(report.hallazgos), notas, extra

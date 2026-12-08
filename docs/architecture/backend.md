@@ -412,3 +412,25 @@ Pruebas en `apps/documents/tests/test_retrieval.py` (incluye la evaluación top-
 `apps/assistant/tests/test_rag_tool.py`. La fixture `inline_tools` ejecuta las herramientas en
 el hilo de la prueba, porque LangGraph las ejecuta en un pool de hilos que no ve los datos de
 la transacción de la prueba.
+
+## Alcance de H21
+
+Motor de reglas de negocio en `apps/reasoning` (detalle de cada regla en
+`docs/architecture/reglas_negocio.md`):
+
+- `engine.py`: `RuleEngine` registra reglas con código único y evalúa las pedidas; un fallo en
+  una regla no impide evaluar las demás. Los hallazgos se ordenan por severidad.
+- `rules.py`: reglas `lote_vencido`, `existencia_bajo_minimo` y `orden_compra_atrasada`, que
+  leen con los selectores nuevos `expired_lots_with_stock` (lots),
+  `products_below_safety_stock` (inventory) y `overdue_purchase_order_lines` (purchasing).
+- `services.py`: `evaluate_rules` y `list_rules`, reutilizados por la API
+  (`GET /api/rules/`, `GET /api/rules/findings/`) y por la herramienta del agente
+  `evaluar_reglas_negocio`.
+
+Pruebas en `apps/reasoning/tests/` (una batería por regla, motor, servicio, API y
+herramienta). Las pruebas que insertan filas de AdventureWorks enrutan temporalmente el alias
+`aw` a `default`, porque el espejo de solo lectura usa otra conexión y no ve la transacción de
+la prueba.
+
+**No incluye** la persistencia de alertas a partir de los hallazgos, notificaciones,
+interfaz de reglas en el frontend, lógica difusa de riesgo (H22) ni pronósticos.

@@ -8,7 +8,7 @@ con su etiqueta y «pendiente» en el negocio significa estados 1 (pendiente) y
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime, time
 
 from django.db.models import (
     DecimalField,
@@ -22,7 +22,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 
 from apps.core.periods import period_bounds
-from apps.purchasing.models import PurchaseOrderHeader
+from apps.purchasing.models import PurchaseOrderDetail, PurchaseOrderHeader
 
 # `purchaseorderheader` no tiene `totaldue`: se reconstruye sumando sus partes.
 TOTAL_AMOUNT = ExpressionWrapper(
@@ -68,3 +68,27 @@ def list_purchase_orders(
         start, end = period_bounds(date_from, date_to)
         queryset = queryset.filter(order_date__gte=start, order_date__lt=end)
     return queryset.order_by("-order_date", "-purchase_order_id")
+
+
+def overdue_purchase_order_lines(
+    *, as_of: date, product_id: int | None = None, vendor_id: int | None = None
+) -> QuerySet[PurchaseOrderDetail]:
+    """Líneas de órdenes abiertas vencidas y con cantidad pendiente de recibir.
+
+    Una línea está atrasada si su orden sigue pendiente o aprobada (estados 1 y
+    2), su ``duedate`` es anterior al día ``as_of`` y lo recibido es menor que lo
+    pedido. ``duedate`` es ``timestamp without time zone`` con valores UTC.
+    """
+    start = datetime.combine(as_of, time.min, tzinfo=UTC)
+    queryset = PurchaseOrderDetail.objects.select_related(
+        "purchase_order__vendor", "product"
+    ).filter(
+        purchase_order__status__in=PENDING_STATUSES,
+        due_date__lt=start,
+        received_qty__lt=F("order_qty"),
+    )
+    if product_id is not None:
+        queryset = queryset.filter(product_id=product_id)
+    if vendor_id is not None:
+        queryset = queryset.filter(purchase_order__vendor_id=vendor_id)
+    return queryset.order_by("due_date", "purchase_order_id", "purchase_order_detail_id")
