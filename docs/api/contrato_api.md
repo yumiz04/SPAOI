@@ -198,3 +198,63 @@ Respuesta `200`:
 
 Se documentarán aquí al implementarse: productos, existencias, movimientos, riesgo,
 pronóstico, proveedores, documentos e historial de conversaciones (H05–H28).
+
+### `GET /api/agent/conversations/`
+
+> **Estado:** contrato acordado para H18. La interfaz de H16 ya lo consume; si el recurso
+> todavía no existe, el panel de historial muestra un aviso y conserva las conversaciones de
+> la sesión en memoria.
+
+Exige sesión. Devuelve las conversaciones del usuario autenticado con el envelope de lista
+paginada (`page`, `page_size`). Los elementos corresponden a `app_conversacion`
+(`id`, usuario, `titulo`, `created_at`).
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": "8d5b7c1e-4f2a-4b7e-9a2c-0d1e2f3a4b5c",
+      "title": "Riesgos de desabasto",
+      "created_at": "2026-12-07T10:00:00Z"
+    }
+  ]
+}
+```
+
+### `GET /api/agent/conversations/{id}/`
+
+> **Estado:** contrato acordado para H18; H16 lo usa al seleccionar una conversación.
+
+Exige sesión y que la conversación pertenezca al usuario. Devuelve el detalle con sus
+mensajes (`app_mensaje`: `id`, `rol`, `contenido`, `created_at`). `role` es `user` o
+`assistant`; `tools_used` y `sources` son opcionales.
+
+```json
+{
+  "id": "8d5b7c1e-4f2a-4b7e-9a2c-0d1e2f3a4b5c",
+  "title": "Riesgos de desabasto",
+  "created_at": "2026-12-07T10:00:00Z",
+  "messages": [
+    {
+      "id": 1,
+      "role": "user",
+      "content": "¿Qué productos tienen riesgo alto?",
+      "created_at": "2026-12-07T10:00:00Z"
+    },
+    {
+      "id": 2,
+      "role": "assistant",
+      "content": "Se identificaron 3 productos en riesgo.",
+      "created_at": "2026-12-07T10:00:05Z",
+      "tools_used": ["evaluar_riesgo_desabasto"],
+      "sources": []
+    }
+  ]
+}
+```
+
+Si la conversación no existe o no pertenece al usuario: `404 not_found`.
+
