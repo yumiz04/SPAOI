@@ -284,6 +284,106 @@ mismo envelope paginado que las listas (`page`, `page_size`). El filtro `categor
 
 Errores: `403 not_authenticated` sin sesión.
 
+### `GET /api/inventory/`
+
+Existencias actuales por producto y ubicación, leídas de `production.productinventory`.
+Exige sesión. Es una **foto sin fecha de corte ni histórico**: la única fecha es
+`modified_date` de la fila de origen.
+
+Parámetros de consulta (todos opcionales):
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `product_id` | entero ≥ 1 | Limita a un producto. |
+| `location_id` | entero ≥ 1 | Limita a una ubicación. |
+| `page` · `page_size` | entero | Paginación estándar: 20 por defecto, máximo 100. |
+
+```json
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "product": {"id": 776, "product_number": "BK-M82B-42", "name": "Mountain-100 Black, 42"},
+      "location": {"id": 7, "name": "Finished Goods Storage"},
+      "quantity": 78,
+      "shelf": "N/A",
+      "bin": 0,
+      "modified_date": "2011-05-01T00:00:00Z"
+    },
+    {
+      "product": {"id": 776, "product_number": "BK-M82B-42", "name": "Mountain-100 Black, 42"},
+      "location": {"id": 60, "name": "Final Assembly"},
+      "quantity": 116,
+      "shelf": "N/A",
+      "bin": 0,
+      "modified_date": "2011-05-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+- Se **incluyen las filas con `quantity` 0** porque son un dato real de la foto. Un producto
+  sin fila en `productinventory` no aparece: es «sin existencias registradas», no «stock
+  cero». Un `product_id` o `location_id` inexistente devuelve una lista vacía, no un `404`.
+- Orden estable por `product_id` y `location_id`.
+- Errores: `400 validation_error` si `product_id`, `location_id`, `page` o `page_size` no son
+  válidos; `403 not_authenticated` sin sesión.
+
+### `GET /api/movements/`
+
+Movimientos de inventario de un producto en un periodo. Exige sesión. Lee
+`production.transactionhistory`, que registra el efecto de ventas (`S`), compras (`P`) y
+órdenes de trabajo (`W`).
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `product_id` | entero ≥ 1 | Sí | Producto consultado. |
+| `date_from` | fecha ISO (`YYYY-MM-DD`) | Sí | Primer día del periodo, inclusive. |
+| `date_to` | fecha ISO (`YYYY-MM-DD`) | Sí | Último día del periodo, inclusive. |
+| `page` · `page_size` | entero | No | Paginación estándar: 20 por defecto, máximo 100. |
+
+El periodo (`date_from` → `date_to`, ambos inclusive) no puede abarcar más de **366 días
+naturales**; un rango mayor responde `400`. `date_to` no puede ser anterior a `date_from`.
+
+```json
+{
+  "count": 13,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 212385,
+      "product": {"id": 870, "product_number": "WB-H098", "name": "Water Bottle - 30 oz."},
+      "date": "2014-06-30T00:00:00Z",
+      "transaction_type": "S",
+      "transaction_type_label": "Salida por venta",
+      "direction": "salida",
+      "quantity": 1,
+      "reference_order_id": 75104,
+      "reference_order_line_id": 1,
+      "unit_cost": "4.9900"
+    }
+  ]
+}
+```
+
+- `quantity` siempre es positiva: la dirección del efecto se deduce del tipo.
+  `direction` es `salida` para `S` y `entrada` para `P`/`W`;
+  `transaction_type_label` es la etiqueta legible del tipo.
+- La tabla de origen **no registra ubicación ni saldo acumulado**; por eso la respuesta no
+  incluye ninguna de las dos cosas y tampoco se infiere un saldo.
+- `unit_cost` es el costo real de la transacción como cadena decimal. `reference_order_id`
+  y `reference_order_line_id` identifican el pedido o la orden de trabajo de origen.
+- Orden descendente por fecha y, dentro del mismo día, por identificador.
+- El dump histórico abarca **2013-07-31 → 2014-08-03**; un periodo fuera de ese rango
+  devuelve una lista vacía. La consulta de referencia es
+  `database/scripts/referencia/04_movimientos_producto.sql`.
+- Errores: `400 validation_error` (falta `product_id`/`date_from`/`date_to`, fecha inválida,
+  periodo invertido o mayor de 366 días, página inválida); `403 not_authenticated` sin
+  sesión.
+
 ### `POST /api/agent/chat/`
 
 Exige sesión y token CSRF. Envía un mensaje al agente conversacional y devuelve su
@@ -326,8 +426,8 @@ Respuesta `200`:
   inválido), `403 not_authenticated` o `csrf_failed`, y `503 agent_unavailable` si el
   proveedor no está configurado o falla. El detalle interno del fallo nunca se expone.
 
-Se documentarán aquí al implementarse: existencias, movimientos, riesgo, pronóstico,
-proveedores, documentos e historial de conversaciones (H09–H28).
+Se documentarán aquí al implementarse: riesgo, pronóstico, proveedores, documentos e
+historial de conversaciones (H18–H28).
 
 ### `GET /api/agent/conversations/`
 

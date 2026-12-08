@@ -178,11 +178,13 @@ variable de entorno del contenedor no lo sobrescriba. El alias `aw` se define co
 API LLM real.
 
 Como los modelos AW son `managed = False`, las pruebas que los consultan crean su
-subconjunto de tablas en la base de prueba y siembran datos del dump: ver
-`apps/catalog/tests/conftest.py` para `production.product`, `productcategory`,
-`productsubcategory` y `unitmeasure` (H08). El contenedor `backend` monta
-`database/scripts/referencia` en `/referencia` para que las pruebas ejecuten las consultas
-de referencia.
+subconjunto de tablas en la base de prueba y siembran datos del dump. Esa infraestructura
+está centralizada en `apps/core/tests/aw_fixtures.py` (tablas, semillas reales y helpers
+para ejecutar las consultas de referencia) y `backend/conftest.py` (fixture de sesión
+`django_db_setup` y fixtures `client`, `user`, `auth_client`). Al añadir una app que
+consulte AdventureWorks, amplía `AW_MODELS` y sus semillas ahí en lugar de duplicar
+`CREATE TABLE`. El contenedor `backend` monta `database/scripts/referencia` en
+`/referencia` para que las pruebas ejecuten las consultas de referencia.
 
 ## Alcance de H06
 
@@ -217,3 +219,17 @@ delgadas y sus pruebas contra la consulta de referencia
 fuera de catálogo con `is_discontinued`; no se ocultan datos históricos.
 **No incluye** existencias (H09), movimientos (H10), la interfaz de catálogo (H12) ni las
 herramientas del agente (H17).
+
+## Alcance de H09
+
+Incluye `GET /api/inventory/` (existencias por producto y ubicación, incluidas las filas con
+cantidad 0) y `GET /api/movements/` (movimientos de un producto en un periodo inclusivo de
+como máximo 366 días). Añade los selectores `list_inventory` y `list_movements`, los
+serializers con validación de parámetros, las vistas delgadas y las pruebas contra las
+consultas de referencia `01`, `02` y `04`. Los movimientos no tienen ubicación ni saldo en
+el origen: `direction` se deduce del tipo (`S` salida; `P`/`W` entrada) y nunca se infiere un
+saldo. La infraestructura de pruebas de AdventureWorks pasa a
+`apps/core/tests/aw_fixtures.py` + `backend/conftest.py` y se amplía con `location`,
+`productinventory` y `transactionhistory`.
+**No incluye** la interfaz de inventario ni de movimientos (H12/H13), las herramientas del
+agente (H17), ventas (H10) ni el dashboard (H14).
