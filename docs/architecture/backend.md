@@ -325,8 +325,8 @@ Añade las herramientas de consulta operativa del agente en `apps/assistant/tool
 - `registry.py`: `run_tool` valida, ejecuta, mide la duración y convierte cualquier fallo en
   un resultado sin trazas; `build_tools()` las expone a LangChain con su esquema.
 
-`AgentService` usa un único agente LangGraph (`langchain.agents.create_agent`) con esas
-herramientas y un límite de 12 pasos. Un proveedor sin `chat_model` sigue respondiendo sólo
+`AgentService` usa un único agente LangGraph con esas herramientas; desde H26 es un grafo de
+estados propio (ver «Alcance de H26»). Un proveedor sin `chat_model` sigue respondiendo sólo
 texto. El proveedor `fake` acepta las herramientas pero nunca las llama; las pruebas del
 agente usan `tests/fakes.py::ScriptedChatModel`, que reproduce llamadas a herramientas sin
 API real. `tests/test_tools_architecture.py` analiza el código de las herramientas y falla si
@@ -539,6 +539,26 @@ Administración de los umbrales de riesgo para la pantalla de parámetros:
   alta ≤ 3, para que las funciones de pertenencia queden dentro de sus universos.
 
 Pruebas en `apps/risk/tests/test_risk_config_api.py`.
+
+## Alcance de H26
+
+El agente pasa de `langchain.agents.create_agent` a un grafo de estados explícito
+(`apps/assistant/graph.py`), documentado con su diagrama en `docs/architecture/agente_langgraph.md`:
+
+- Nodos `interpretar`, `planificar`, `ejecutar_herramienta`, `validar` y `responder`, con
+  transiciones condicionales y motivos de salida (`EXIT_REASONS`).
+- `AgentLimits` aplica por mensaje los límites `AGENT_MAX_ITERATIONS`, `AGENT_MAX_TOOL_CALLS`,
+  `AGENT_TOKEN_BUDGET` y `AGENT_TIMEOUT_SECONDS`, y `AGENT_LLM_RETRIES` reintentos de fallos
+  transitorios del proveedor.
+- Al alcanzar un límite o detectar llamadas repetidas, el agente responde con un aviso
+  explícito y los resultados parciales en lugar de fallar.
+- `run_agent` devuelve en la traza el motivo de salida, las iteraciones, los tokens y los
+  reintentos, y los registra en el log.
+
+Pruebas en `apps/assistant/tests/test_graph.py` con modelos guionizados.
+
+**No incluye** la confirmación con el profesor de agente único frente a nodos especializados
+(subtarea de Amado), ni la interrupción de una llamada al LLM en curso al vencer el tiempo.
 
 ## Alcance de H28
 

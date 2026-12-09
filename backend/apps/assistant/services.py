@@ -1,9 +1,11 @@
 """Lógica del agente conversacional.
 
-Un único agente LangGraph (``langchain.agents.create_agent``) con las
-herramientas de consulta operativa de ``apps.assistant.tools``. El LLM decide
-qué herramienta llamar; las herramientas validan sus argumentos, consultan los
-selectores de dominio y devuelven ``{ok, data, filtros, fuente, error}``. La
+Un único agente modelado como grafo de estados de LangGraph
+(``apps.assistant.graph``, H26) con las herramientas de consulta operativa de
+``apps.assistant.tools``. El LLM decide qué herramienta llamar; las herramientas
+validan sus argumentos, consultan los selectores de dominio y devuelven
+``{ok, data, filtros, fuente, error}``. El grafo aplica los límites de
+iteraciones, herramientas, tokens y tiempo y reintenta fallos transitorios. La
 respuesta incluye los resultados (``data.items``), las herramientas usadas y
 las fuentes citables.
 
@@ -25,23 +27,20 @@ from uuid import UUID, uuid4
 
 from django.db import transaction
 from django.utils import timezone
-from langchain.agents import create_agent
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from apps.assistant.audit import summarize_arguments, summarize_result
 from apps.assistant.exceptions import AgentUnavailable, ProviderConfigurationError
+from apps.assistant.graph import AgentLimits, build_agent_graph
 from apps.assistant.models import Conversacion, EventoAgente, Mensaje
 from apps.assistant.prompts import SYSTEM_PROMPT
 from apps.assistant.providers.base import LLMProvider, extract_text
 from apps.assistant.providers.factory import build_provider
-from apps.assistant.tools import build_tools
 from apps.reasoning.services import routing_hint
 
 logger = logging.getLogger(__name__)
 
-# Pasos máximos del grafo (llamadas al modelo + herramientas) por mensaje.
-MAX_AGENT_STEPS = 12
 # Longitud del título derivado del primer mensaje.
 TITLE_LENGTH = 80
 
@@ -77,6 +76,11 @@ class AgentTrace:
     calls: list[ToolCall] = field(default_factory=list)
     tools_used: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    # Motivo de salida del grafo (``graph.EXIT_REASONS``) y consumo de la ejecución.
+    motivo_fin: str = "respuesta"
+    iteraciones: int = 0
+    tokens: int = 0
+    reintentos: int = 0
 
 
 class AgentService:
@@ -147,20 +151,34 @@ class AgentService:
         return run_agent(chat_model, message)
 
 
-def run_agent(chat_model: BaseChatModel, message: str) -> AgentTrace:
-    """Ejecuta el agente sobre ``message`` sin persistir nada.
+def run_agent(
+    chat_model: BaseChatModel, message: str, limits: AgentLimits | None = None
+) -> AgentTrace:
+    """Ejecuta el grafo del agente sobre ``message`` sin persistir nada.
 
     Devuelve la respuesta y cada llamada a herramienta con sus argumentos y su
     resultado estructurado. Lo usan el chat y la evaluación del agente (H28).
     """
-    agent = create_agent(
-        model=chat_model, tools=build_tools(), system_prompt=system_prompt_for(message)
-    )
-    state = agent.invoke(
+    limits = limits or AgentLimits.from_settings()
+    graph = build_agent_graph(chat_model, interpret=system_prompt_for, limits=limits)
+    state = graph.invoke(
         {"messages": [HumanMessage(content=message)]},
-        {"recursion_limit": MAX_AGENT_STEPS},
+        {"recursion_limit": limits.recursion_limit},
     )
-    return _trace_from_messages(state["messages"])
+    trace = _trace_from_messages(state["messages"])
+    trace.motivo_fin = state.get("motivo_fin") or "respuesta"
+    trace.iteraciones = state.get("iteraciones", 0)
+    trace.tokens = state.get("tokens", 0)
+    trace.reintentos = state.get("reintentos", 0)
+    logger.info(
+        "Agente: salida %s tras %s iteraciones, %s herramientas, %s tokens y %s reintentos.",
+        trace.motivo_fin,
+        trace.iteraciones,
+        len(trace.calls),
+        trace.tokens,
+        trace.reintentos,
+    )
+    return trace
 
 
 def system_prompt_for(message: str) -> str:

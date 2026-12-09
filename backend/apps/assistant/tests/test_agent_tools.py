@@ -8,8 +8,7 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from apps.accounts.tests.helpers import login
-from apps.assistant.exceptions import AgentUnavailable
-from apps.assistant.services import MAX_AGENT_STEPS, AgentService
+from apps.assistant.services import AgentService
 from apps.assistant.tools import TOOLS_BY_NAME
 from apps.assistant.tools.registry import FAILURE_MESSAGE, MISSING_DATA_HINT
 
@@ -132,11 +131,14 @@ def test_invalid_argument_types_from_the_model_are_structured():
 
 
 def test_runaway_tool_loop_is_cut_and_reported():
-    loop = [tool_call("consultar_proveedores", {}) for _ in range(MAX_AGENT_STEPS + 2)]
+    # El modelo repite la misma consulta sin fin: el grafo la corta (H26) y lo dice.
+    loop = [tool_call("consultar_proveedores", {}) for _ in range(20)]
     provider = scripted_provider(*loop)
 
-    with pytest.raises(AgentUnavailable):
-        AgentService(provider=provider).chat(message="Proveedores")
+    result = AgentService(provider=provider).chat(message="Proveedores")
+
+    assert "repitió consultas" in result.answer
+    assert len(provider.chat_model.received) == 2
 
 
 def test_chat_endpoint_returns_tools_and_sources(client, user, monkeypatch):
