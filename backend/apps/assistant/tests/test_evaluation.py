@@ -20,7 +20,9 @@ from apps.assistant.evaluation.dataset import (
 from apps.assistant.evaluation.report import render_comparison, render_summary
 from apps.assistant.evaluation.runner import (
     METRICS,
+    CaseResult,
     evaluate_case,
+    resume_evaluation,
     run_evaluation,
     select_cases,
 )
@@ -225,6 +227,8 @@ def test_grounding_flags_figures_absent_from_tool_results():
     assert invented.fundamentada is False
     assert invented.cifras_sin_respaldo == ["5,000"]
     assert no_tools.fundamentada is False
+    # El periodo de los datos viene del prompt del agente: no es una cifra inventada.
+    assert score_case(case, "Los datos llegan hasta 2014.", calls).fundamentada is True
 
 
 def test_reference_values_match_whole_figures_only():
@@ -403,3 +407,68 @@ def test_command_saves_results_and_compares_them(tmp_path):
 
     with pytest.raises(CommandError, match="inexistentes"):
         call_command("evaluate_agent", provider="fake", ids=["NO-EXISTE"])
+
+
+def test_case_result_round_trips_through_its_saved_form():
+    calls = [
+        Call("consultar_existencias", {"producto_id": 776}, _ok(2, notas=["n"])),
+        Call("buscar_productos", {"sql": "x"}, {"ok": False, "error": f"{MISSING_DATA_HINT} x"}),
+    ]
+    original = CaseResult(
+        id="T-01",
+        categoria="existencias",
+        comportamiento="responder",
+        pregunta="¿Cuántas?",
+        respuesta="Hay 194.",
+        llamadas=calls,
+        duracion_ms=5,
+        puntuacion=score_case(_case(), "Hay 194.", calls),
+    )
+
+    assert CaseResult.from_dict(original.to_dict()).to_dict() == original.to_dict()
+
+
+def test_resume_reruns_only_infrastructure_failures():
+    dataset = load_dataset()
+    provider = build_provider("fake")
+    cases = select_cases(dataset, ids=["PROD-01", "AMB-01", "OUT-01"])
+    previous = run_evaluation(dataset, provider, cases=cases).to_dict()
+    previous["casos"][1]["error"] = "ConnectError"  # AMB-01: Ollama caído
+    previous["casos"][2]["error"] = "respuesta_vacia"  # OUT-01: fallo del modelo
+    previous["casos"][1]["duracion_ms"] = 3
+
+    rerun = []
+    resumed = resume_evaluation(dataset, provider, previous, on_result=rerun.append).to_dict()
+
+    assert [result.id for result in rerun] == ["AMB-01"]
+    assert [case["id"] for case in resumed["casos"]] == ["PROD-01", "AMB-01", "OUT-01"]
+    assert resumed["casos"][1]["error"] is None
+    assert resumed["casos"][2]["error"] == "respuesta_vacia"
+    assert resumed["repetidos"] == ["AMB-01"]
+    assert resumed["inicio"] == previous["inicio"]
+    assert "AMB-01" in render_summary(resumed).split("infraestructura")[-1]
+
+
+def test_resume_refuses_results_from_another_model():
+    dataset = load_dataset()
+    previous = run_evaluation(
+        dataset, build_provider("fake"), cases=select_cases(dataset, ids=["OUT-01"])
+    ).to_dict()
+
+    with pytest.raises(ValueError, match="se esperaba"):
+        resume_evaluation(dataset, build_provider("fake"), {**previous, "modelo": "otro"})
+
+
+def test_command_resume_rewrites_the_saved_result(tmp_path):
+    output = tmp_path / "fake.json"
+    log = open(tmp_path / "log.txt", "w", encoding="utf-8")  # noqa: SIM115
+    call_command("evaluate_agent", provider="fake", ids=["OUT-01"], output=str(output), stdout=log)
+    saved = json.loads(output.read_text(encoding="utf-8"))
+    saved["casos"][0]["error"] = "GoogleRateLimitError"
+    output.write_text(json.dumps(saved), encoding="utf-8")
+
+    call_command("evaluate_agent", provider="fake", resume=str(output), stdout=log)
+
+    resumed = json.loads(output.read_text(encoding="utf-8"))
+    assert resumed["casos"][0]["error"] is None
+    assert resumed["repetidos"] == ["OUT-01"]

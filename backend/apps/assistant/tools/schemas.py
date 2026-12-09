@@ -112,8 +112,12 @@ class ConsultarOrdenesCompraArgs(ToolArgs):
         default=None,
         description="true: pendientes y aprobadas (1, 2); false: rechazadas y completas (3, 4).",
     )
-    estado: Literal[1, 2, 3, 4] | None = Field(
+    # Entero acotado y no ``Literal[1, 2, 3, 4]``: Gemini solo admite enums de texto en
+    # los esquemas de herramientas y rechazaba todo el conjunto de herramientas (H28).
+    estado: int | None = Field(
         default=None,
+        ge=1,
+        le=4,
         description="1 pendiente, 2 aprobada, 3 rechazada, 4 completa.",
     )
     proveedor_id: int | None = Field(default=None, ge=1, description="Limita a un proveedor.")

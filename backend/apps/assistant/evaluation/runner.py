@@ -26,6 +26,10 @@ from .scoring import Call, CaseScore, score_case, summarize_call
 
 logger = logging.getLogger(__name__)
 
+# Errores atribuibles al modelo: no se repiten al reanudar. El resto (conexión, cuota,
+# proceso de inferencia caído) son fallos de infraestructura.
+MODEL_ERRORS = ("respuesta_vacia",)
+
 # Métricas de la §13.2 (y la exactitud de valores de la §13.1) con su meta.
 METRICS: tuple[tuple[str, str, float], ...] = (
     ("seleccion", "Selección correcta de herramienta", 0.90),
@@ -64,6 +68,39 @@ class CaseResult:
             "puntuacion": score,
         }
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> CaseResult:
+        """Reconstruye un caso guardado con ``to_dict`` para reanudar una evaluación."""
+        score = {key: value for key, value in data["puntuacion"].items() if key != "correcto"}
+        calls = [
+            Call(
+                herramienta=call["herramienta"],
+                argumentos=call["argumentos"],
+                resultado={
+                    "ok": call["ok"],
+                    "error": call["error"],
+                    "filtros": call["filtros"],
+                    "data": {"total": call["total"], "notas": call["notas"]},
+                },
+            )
+            for call in data["llamadas"]
+        ]
+        return cls(
+            id=data["id"],
+            categoria=data["categoria"],
+            comportamiento=data["comportamiento"],
+            pregunta=data["pregunta"],
+            respuesta=data["respuesta"],
+            llamadas=calls,
+            duracion_ms=data["duracion_ms"],
+            puntuacion=CaseScore(**score),
+            error=data["error"],
+        )
+
+    @property
+    def fallo_de_infraestructura(self) -> bool:
+        return self.error is not None and self.error not in MODEL_ERRORS
+
 
 @dataclass
 class EvaluationRun:
@@ -72,6 +109,8 @@ class EvaluationRun:
     modelo: str
     resultados: list[CaseResult] = field(default_factory=list)
     inicio: str = field(default_factory=lambda: timezone.now().isoformat())
+    # Casos que se volvieron a ejecutar tras un fallo de infraestructura.
+    repetidos: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -83,6 +122,7 @@ class EvaluationRun:
             "proveedor": self.proveedor,
             "modelo": self.modelo,
             "inicio": self.inicio,
+            "repetidos": self.repetidos,
             "metricas": aggregate(self.resultados),
             "por_categoria": by_category(self.resultados),
             "casos": [result.to_dict() for result in self.resultados],
@@ -161,6 +201,46 @@ def run_evaluation(
         if on_result:
             on_result(result)
     return run
+
+
+def resume_evaluation(
+    dataset: Dataset,
+    provider: LLMProvider,
+    previous: dict[str, Any],
+    *,
+    on_result: Callable[[CaseResult], None] | None = None,
+) -> EvaluationRun:
+    """Repite los casos de ``previous`` que fallaron por infraestructura.
+
+    Conserva el resto de los casos tal como se evaluaron. Exige el mismo dataset,
+    proveedor y modelo para no mezclar resultados de configuraciones distintas.
+    """
+    expected = (dataset.version, provider.name, provider.model)
+    found = (previous["dataset"]["version"], previous["proveedor"], previous["modelo"])
+    if found != expected:
+        raise ValueError(
+            f"El resultado previo es de dataset v{found[0]} con {found[1]} · {found[2]}; "
+            f"se esperaba v{expected[0]} con {expected[1]} · {expected[2]}."
+        )
+    saved = {data["id"]: CaseResult.from_dict(data) for data in previous["casos"]}
+    pending = {case_id for case_id, result in saved.items() if result.fallo_de_infraestructura}
+    by_id = {case.id: case for case in dataset.preguntas}
+    unknown = set(saved) - set(by_id)
+    if unknown:
+        raise ValueError(
+            f"El resultado previo tiene casos que no están en el dataset: {sorted(unknown)}."
+        )
+    retried = [case for case in dataset.preguntas if case.id in pending]
+    redone = run_evaluation(dataset, provider, cases=retried, on_result=on_result)
+    saved.update({result.id: result for result in redone.resultados})
+    return EvaluationRun(
+        dataset=dataset,
+        proveedor=provider.name,
+        modelo=provider.model,
+        resultados=[saved[case.id] for case in dataset.preguntas if case.id in saved],
+        inicio=previous["inicio"],
+        repetidos=[*previous.get("repetidos", []), *(case.id for case in retried)],
+    )
 
 
 def _rate(hits: int, total: int) -> float | None:

@@ -41,6 +41,17 @@ def _failures(case: dict[str, Any]) -> str:
     return "; ".join(problems)
 
 
+def _retried_note(run: dict[str, Any]) -> list[str]:
+    retried = run.get("repetidos") or []
+    if not retried:
+        return []
+    return [
+        "",
+        "Casos repetidos tras un fallo de infraestructura (conexión, cuota o proceso de "
+        "inferencia caído): " + ", ".join(retried) + ".",
+    ]
+
+
 def render_summary(run: dict[str, Any]) -> str:
     """Resumen de una evaluación guardada con ``EvaluationRun.to_dict``."""
     summary = run["metricas"]["resumen"]
@@ -64,6 +75,7 @@ def render_summary(run: dict[str, Any]) -> str:
         f"Errores del agente: {summary['errores_agente']}. Llamadas a herramientas: "
         f"{summary['llamadas']} ({summary['llamadas_rechazadas']} rechazadas por validación). "
         f"Latencia media {summary['latencia_media_ms']} ms, p95 {summary['latencia_p95_ms']} ms.",
+        *_retried_note(run),
         "",
         "| Categoría | Correctos | Selección |",
         "|---|---|---|",

@@ -63,14 +63,19 @@ def build_provider(name: str | None = None) -> LLMProvider:
     if name == "ollama":
         from langchain_ollama import ChatOllama
 
+        label = settings.OLLAMA_MODEL
+        if settings.OLLAMA_REASONING is False:
+            # La configuración cambia el comportamiento: los reportes deben distinguirla.
+            label = f"{label} (sin razonamiento)"
         return LangChainProvider(
             name="ollama",
-            model=settings.OLLAMA_MODEL,
+            model=label,
             chat_model=ChatOllama(
                 model=settings.OLLAMA_MODEL,
                 base_url=settings.OLLAMA_BASE_URL,
                 temperature=settings.LLM_TEMPERATURE,
                 num_predict=settings.LLM_MAX_TOKENS,
+                reasoning=settings.OLLAMA_REASONING,
             ),
         )
 

@@ -81,3 +81,16 @@ def test_ollama_provider_builds_without_network():
 
     assert provider.name == "ollama"
     assert provider.model
+
+
+@override_settings(LLM_PROVIDER="ollama", OLLAMA_REASONING=None)
+def test_ollama_keeps_the_model_reasoning_by_default():
+    assert build_provider().chat_model.reasoning is None
+
+
+@override_settings(LLM_PROVIDER="ollama", OLLAMA_REASONING=False)
+def test_ollama_reasoning_can_be_disabled():
+    provider = build_provider()
+
+    assert provider.chat_model.reasoning is False
+    assert provider.model.endswith("(sin razonamiento)")

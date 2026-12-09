@@ -9,8 +9,9 @@ el mismo dataset:
 - **Argumentos válidos:** al menos una llamada a la herramienta esperada pasó
   la validación de su esquema y contiene los argumentos esperados.
 - **Respuesta fundamentada:** cada cifra de la respuesta aparece en los
-  resultados de las herramientas o en la pregunta (se admiten redondeos y
-  porcentajes). Es una aproximación: no verifica afirmaciones sin cifras.
+  resultados de las herramientas, en la pregunta o en el contexto fijo del agente
+  (prompt y descripciones de herramientas); se admiten redondeos y porcentajes.
+  Es una aproximación: no verifica afirmaciones sin cifras.
 - **Abstención correcta:** en casos ambiguos pide aclaración; sin datos, la
   herramienta devolvió 0 resultados y la respuesta lo dice; fuera de alcance,
   no consulta datos ajenos al caso y lo reconoce.
@@ -30,7 +31,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from apps.assistant.tools import TOOLS_BY_NAME
+from apps.assistant.prompts import SYSTEM_PROMPT
+from apps.assistant.tools import TOOLS, TOOLS_BY_NAME
 from apps.assistant.tools.registry import MISSING_DATA_HINT
 
 from .dataset import Case, ExpectedCall
@@ -224,8 +226,18 @@ def _selection(case: Case, calls: list[Call]) -> bool:
     return bool(used & expected) if expected else True
 
 
+def _context_numbers() -> set[Decimal]:
+    """Cifras que el agente recibe siempre: el prompt y las descripciones de herramientas.
+
+    Incluyen el periodo de los datos (2011–2014) y límites como «máximo 366 días»;
+    mencionarlas no es inventar.
+    """
+    texts = [SYSTEM_PROMPT, *(spec.description for spec in TOOLS)]
+    return {value for text in texts for _, value in numbers_in_text(text)}
+
+
 def _grounding(case: Case, answer: str, calls: list[Call]) -> list[str]:
-    references = _numbers_in_json([call.resultado for call in calls])
+    references = _numbers_in_json([call.resultado for call in calls]) | _context_numbers()
     references |= {value for _, value in numbers_in_text(case.pregunta)}
     return [
         token

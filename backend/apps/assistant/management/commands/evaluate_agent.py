@@ -5,6 +5,7 @@ Ejemplos::
     python manage.py evaluate_agent --provider gemini --output resultados/gemini.json
     python manage.py evaluate_agent --provider ollama --category ventas --ids AMB-01
     python manage.py evaluate_agent --compare resultados/gemini.json resultados/ollama.json
+    python manage.py evaluate_agent --provider ollama --resume resultados/ollama.json
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.assistant.evaluation.dataset import DEFAULT_DATASET, DatasetError, load_dataset
 from apps.assistant.evaluation.report import render_comparison, render_summary
-from apps.assistant.evaluation.runner import run_evaluation, select_cases
+from apps.assistant.evaluation.runner import resume_evaluation, run_evaluation, select_cases
 from apps.assistant.exceptions import ProviderConfigurationError
 from apps.assistant.providers.factory import SUPPORTED_PROVIDERS, build_provider
 
@@ -37,6 +38,14 @@ class Command(BaseCommand):
         )
         parser.add_argument("--output", help="Guarda el resultado completo en este JSON.")
         parser.add_argument("--markdown", help="Guarda el reporte en este archivo Markdown.")
+        parser.add_argument(
+            "--resume",
+            metavar="RESULTADO",
+            help=(
+                "Repite solo los casos de un resultado guardado que fallaron por "
+                "infraestructura (conexión, cuota) y lo reescribe salvo que se indique --output."
+            ),
+        )
         parser.add_argument(
             "--compare",
             nargs="+",
@@ -61,10 +70,17 @@ class Command(BaseCommand):
         except (DatasetError, ValueError, ProviderConfigurationError) as exc:
             raise CommandError(str(exc)) from exc
 
-        self.stdout.write(
-            f"Evaluando {len(cases)} casos del dataset v{dataset.version} con "
-            f"{provider.name} · {provider.model}…"
-        )
+        previous = self._read(options["resume"]) if options["resume"] else None
+        if previous is not None:
+            options["output"] = options["output"] or options["resume"]
+            self.stdout.write(
+                f"Reanudando {options['resume']} con {provider.name} · {provider.model}…"
+            )
+        else:
+            self.stdout.write(
+                f"Evaluando {len(cases)} casos del dataset v{dataset.version} con "
+                f"{provider.name} · {provider.model}…"
+            )
 
         def progress(result):
             mark = "✓" if result.puntuacion.correcto else "✗"
@@ -72,7 +88,10 @@ class Command(BaseCommand):
             self.stdout.write(f"  {mark} {result.id} ({result.duracion_ms} ms): {tools}")
 
         try:
-            run = run_evaluation(dataset, provider, cases=cases, on_result=progress)
+            if previous is not None:
+                run = resume_evaluation(dataset, provider, previous, on_result=progress)
+            else:
+                run = run_evaluation(dataset, provider, cases=cases, on_result=progress)
         except ValueError as exc:
             raise CommandError(str(exc)) from exc
         result = run.to_dict()
