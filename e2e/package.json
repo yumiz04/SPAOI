@@ -6,6 +6,7 @@
   "description": "Pruebas E2E y de seguridad con Playwright sobre el stack de Docker Compose (H29).",
   "scripts": {
     "test": "playwright test",
+    "test:llm": "playwright test -c playwright.llm.config.ts",
     "typecheck": "tsc -p .",
     "install-browser": "playwright install chromium"
   },

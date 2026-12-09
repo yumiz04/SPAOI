@@ -9,7 +9,7 @@ import { resolve } from 'node:path'
 
 const REPO_ROOT = resolve(import.meta.dirname, '..')
 
-function backend(args: string[], env: Record<string, string> = {}): string {
+export function backend(args: string[], env: Record<string, string> = {}): string {
   const envFlags = Object.keys(env).flatMap((name) => ['-e', name])
   return execFileSync('docker', ['compose', 'exec', '-T', ...envFlags, 'backend', ...args], {
     cwd: REPO_ROOT,
@@ -38,7 +38,11 @@ export default function globalSetup() {
         'Levántalo con: LLM_PROVIDER=fake FAKE_LLM_TOOLS=true docker compose up -d backend',
     )
   }
+  prepareUser()
+}
 
+// Crea o actualiza el usuario analista con una contraseña aleatoria de esta ejecución.
+export function prepareUser() {
   const username = process.env.E2E_USERNAME ?? 'e2e-analista'
   const password = randomBytes(18).toString('base64url')
   backend(['python', 'manage.py', 'setup_roles'])

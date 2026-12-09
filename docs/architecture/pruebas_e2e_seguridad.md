@@ -45,6 +45,31 @@ docker compose up -d backend    # vuelve a la configuración de .env
 Las trazas y capturas de las pruebas fallidas quedan en `e2e/test-results/`, y el reporte HTML
 en `e2e/playwright-report/` (ambos ignorados por git).
 
+### Prueba de humo con el LLM real
+
+`npm test` nunca llama a un LLM real. Para comprobar que el proveedor configurado en `.env`
+(`gemini`, `ollama` u `openrouter`) funciona de punta a punta hay una prueba aparte,
+`e2e/tests-llm/agente-real.spec.ts`, que solo envía **dos mensajes** al agente desde la interfaz:
+
+| Pregunta | Comprobación |
+|---|---|
+| Busca «Water Bottle - 30 oz.» y su ID | Usa `buscar_productos`, responde 870 y cita AdventureWorks. |
+| Días de anticipación de la alerta de caducidad | Usa `buscar_politicas_inventario`, responde 30 días y cita `politica_caducidad`. |
+
+Las comprobaciones toleran la redacción libre del modelo, pero exigen la herramienta, el dato
+y la fuente. `e2e/global-setup-llm.ts` rechaza el proveedor `fake`, carga los documentos base
+(idempotente) y crea el usuario de prueba como el flujo determinista.
+
+```bash
+docker compose up -d backend    # backend con el LLM de .env (no con fake)
+cd e2e && npm run test:llm      # = playwright test -c playwright.llm.config.ts
+```
+
+**Costo y tiempo.** Cada ejecución consume unos 30 000 tokens de entrada y 2 000 de salida:
+menos de 1 centavo de dólar con `anthropic/claude-haiku-5.5` en OpenRouter y nada con modelos
+`:free` u Ollama. Con Haiku tarda unos 20 s (45 s con la preparación); con Ollama local, varios
+minutos (`E2E_LLM_TIMEOUT_MS`, 10 min por defecto). Es manual: no corre en `npm test` ni en CI.
+
 ## Pruebas de seguridad (§14.5)
 
 | Punto de la §14.5 | Dónde se prueba |

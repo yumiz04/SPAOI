@@ -187,6 +187,7 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```bash
   LLM_PROVIDER=fake FAKE_LLM_TOOLS=true docker compose up -d
   cd e2e && npm install && npm run install-browser && npm test
+  npm run test:llm               # opcional, ya dentro de e2e/: 2 mensajes con el LLM real de .env (gasta cuota)
   docker compose exec backend python manage.py measure_performance --repeticiones 30
   ```
 
