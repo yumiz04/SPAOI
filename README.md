@@ -51,6 +51,7 @@ herramientas del agente llaman a `selectors`/`services`, nunca al ORM ni a SQL.
 
 ## Documentación
 
+- [Guía para levantar el proyecto desde cero](docs/user-guide/instalacion_desde_cero.md)
 - [Guía de desarrollo](docs/GUIA_DESARROLLO.md)
 - [Especificación funcional](docs/Especificacion_Sistema_Inteligente_Inventarios.md)
 - [Contrato de la API](docs/api/contrato_api.md)
@@ -63,6 +64,23 @@ herramientas del agente llaman a `selectors`/`services`, nunca al ORM ni a SQL.
 - Reglas obligatorias del proyecto: [AGENTS.md](AGENTS.md)
 
 ## Puesta en marcha
+
+> **¿Primera vez?** Sigue la [guía para levantar el proyecto desde cero](docs/user-guide/instalacion_desde_cero.md):
+> requisitos, `.env` según el LLM que vayas a usar (sin LLM, OpenRouter u Ollama), usuario
+> administrador, datos de demostración, verificación y problemas frecuentes. Resumen:
+>
+> ```powershell
+> git clone https://github.com/yumiz04/SPAOI.git; cd SPAOI
+> Copy-Item .env.example .env                                   # elige el LLM en .env
+> docker compose up -d --build                                  # db + backend + frontend
+> docker compose exec backend python manage.py createsuperuser  # y asígnale el rol administrador
+> docker compose exec backend python manage.py seed_lots
+> docker compose exec backend python manage.py evaluate_stockout_risk
+> docker compose exec backend python manage.py generate_forecasts
+> docker compose exec backend python manage.py load_base_documents
+> ```
+>
+> La aplicación queda en <http://localhost:5173>.
 
 Requisitos: Docker con Compose v2. Copia `.env.example` a `.env` y ajusta tus valores
 locales; `.env` está ignorado por Git.
