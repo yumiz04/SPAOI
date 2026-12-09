@@ -178,6 +178,9 @@ AGENT_MAX_TOOL_CALLS = int(env("AGENT_MAX_TOOL_CALLS", "8"))
 AGENT_TOKEN_BUDGET = int(env("AGENT_TOKEN_BUDGET", "40000"))
 AGENT_TIMEOUT_SECONDS = float(env("AGENT_TIMEOUT_SECONDS", "300"))
 AGENT_LLM_RETRIES = int(env("AGENT_LLM_RETRIES", "1"))
+# Escribe en el log los argumentos y el resultado estructurado de cada herramienta y la
+# respuesta estructurada del agente (demostraciones y depuración). Desactivado por defecto.
+AGENT_LOG_STRUCTURED = env_bool("AGENT_LOG_STRUCTURED", default=False)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3.8-flash")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")

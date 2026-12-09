@@ -105,6 +105,39 @@ minutos (`E2E_LLM_TIMEOUT_MS`, 10 min por defecto). Es manual: no corre en `npm 
 El agente registra además, por mensaje, el motivo de salida del grafo, las iteraciones, las
 herramientas, los tokens y los reintentos (H26).
 
+**Salida estructurada del agente en el log** (`AGENT_LOG_STRUCTURED=true`, desactivado por
+defecto). Pensado para demostraciones y depuración: con `docker compose logs -f backend` se ve,
+por cada mensaje,
+
+- cada herramienta con los argumentos que generó el modelo (validados por su esquema Pydantic)
+  y su resultado `{ok, data, filtros, fuente, error}`;
+- la respuesta estructurada que recibe el frontend: `tools_used`, `sources`, un resumen de
+  `items` y el motivo de salida.
+
+El log no incluye el mensaje del usuario ni el texto de la respuesta. De `data.resultados` solo
+escribe las 3 primeras filas, con textos de como máximo 200 caracteres, y oculta las claves que
+parezcan secretos (los mismos límites que la auditoría de H18).
+
+```text
+INFO … apps.assistant.services [9f2c…] Agente · herramienta 1/1: buscar_productos (12 ms)
+argumentos = {
+  "texto": "Water Bottle"
+}
+resultado = {
+  "ok": true,
+  "filtros": {"texto": "Water Bottle", "limite": 20},
+  "fuente": "AdventureWorks · production.product",
+  "error": null,
+  "data": {"total": 1, "mostrados": 1, "truncado": false, "notas": [], "resultados": [ … ]}
+}
+INFO … apps.assistant.services [9f2c…] Agente · respuesta estructurada = {
+  "motivo_fin": "respuesta",
+  "tools_used": ["buscar_productos"],
+  "sources": ["AdventureWorks · production.product"],
+  …
+}
+```
+
 **Medición p95** (`python manage.py measure_performance [--repeticiones N] [--markdown F]`):
 - mide 15 endpoints GET sin LLM a través de toda la pila de Django, con sesión y en el mismo
   proceso, sin red ni proxy;

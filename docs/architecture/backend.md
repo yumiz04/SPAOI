@@ -566,7 +566,9 @@ Pruebas E2E, seguridad y observabilidad (detalle en `docs/architecture/pruebas_e
 
 - `apps/core/observability.py`: `RequestLogMiddleware` (una línea por solicitud con ruta patrón,
   estado, duración, usuario e identificador `X-Request-ID`), `RequestIdFilter` y `JsonFormatter`
-  (`LOG_FORMAT=json`).
+  (`LOG_FORMAT=json`). Con `AGENT_LOG_STRUCTURED=true` el agente escribe además los argumentos y
+  el resultado estructurado de cada herramienta y su respuesta estructurada (ver
+  `docs/architecture/pruebas_e2e_seguridad.md`).
 - `python manage.py measure_performance`: p50/p95 de la API sin LLM y de las consultas
   operativas, dentro de una transacción que se revierte.
 - `apps/core/tests/test_security.py`: la §14.5 sobre todas las rutas de la API (anónimo,
