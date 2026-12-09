@@ -472,3 +472,34 @@ def test_command_resume_rewrites_the_saved_result(tmp_path):
     resumed = json.loads(output.read_text(encoding="utf-8"))
     assert resumed["casos"][0]["error"] is None
     assert resumed["repetidos"] == ["OUT-01"]
+
+
+def test_command_rescore_strips_reasoning_and_replays_tool_calls(tmp_path):
+    output = tmp_path / "fake.json"
+    log = open(tmp_path / "log.txt", "w", encoding="utf-8")  # noqa: SIM115
+    call_command("evaluate_agent", provider="fake", ids=["OUT-01"], output=str(output), stdout=log)
+    saved = json.loads(output.read_text(encoding="utf-8"))
+    saved["casos"][0]["respuesta"] = "The user asks 1234 things.</think>Está fuera del alcance."
+    saved["casos"][0]["llamadas"] = [
+        {
+            "herramienta": "no_existe",
+            "argumentos": {},
+            "ok": True,
+            "rechazada": False,
+            "total": 0,
+            "error": None,
+            "filtros": {},
+            "notas": [],
+        }
+    ]
+    output.write_text(json.dumps(saved), encoding="utf-8")
+
+    call_command("evaluate_agent", rescore=str(output), stdout=log)
+
+    rescored = json.loads(output.read_text(encoding="utf-8"))
+    case = rescored["casos"][0]
+    assert rescored["repuntuado"] is True
+    assert case["respuesta"] == "Está fuera del alcance."
+    # La llamada se repitió de verdad: la herramienta no existe y ahora consta el error.
+    assert case["llamadas"][0]["ok"] is False
+    assert case["duracion_ms"] == saved["casos"][0]["duracion_ms"]

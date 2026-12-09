@@ -557,10 +557,18 @@ Evaluación del agente con un dataset versionado (detalle y resultados en
 - `providers.factory.build_provider(name)` acepta el proveedor explícito para comparar modelos
   sin cambiar `LLM_PROVIDER`.
 - Comando `python manage.py evaluate_agent [--provider] [--ids] [--category] [--output]
-  [--markdown] [--compare]`.
+  [--markdown] [--resume] [--rescore] [--compare]`. `--resume` repite solo los casos con fallos
+  de infraestructura; `--rescore` vuelve a puntuar sin llamar al modelo.
+- `providers.base.extract_text` quita el razonamiento que algunos modelos dejan dentro de la
+  respuesta (`…</think>`), en el chat y en la evaluación.
+- `OLLAMA_REASONING` (vacío por defecto) permite desactivar el razonamiento de Ollama.
+- El esquema de `consultar_ordenes_compra.estado` es un entero de 1 a 4 en lugar de un enum
+  numérico, que Gemini rechazaba.
 
 Pruebas en `apps/assistant/tests/test_evaluation.py` con `fake` y un modelo guionizado; ninguna
 depende de una API real.
 
-**No incluye** la ejecución con modelos reales (requiere `GEMINI_API_KEY` u Ollama con el modelo
-descargado), la evaluación automática en CI ni un juez LLM para criterios sin cifras.
+Resultado del modelo local (`qwen3:4b`, 34/41 casos correctos) en el documento de evaluación.
+
+**No incluye** la corrida con el modelo remoto (no se realizó por la cuota gratuita de Gemini), la
+evaluación automática en CI ni un juez LLM para criterios sin cifras.

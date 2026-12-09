@@ -178,10 +178,11 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   Detalle en `docs/ai-evaluation/pronostico_demanda.md`.
 - Evaluación del agente (H28): un dataset versionado de 41 preguntas por función mide la
   selección de herramienta, los argumentos, la fundamentación, la abstención y la ejecución
-  (§13.2), y compara un modelo remoto con uno local:
+  (§13.2) y permite comparar proveedores. Resultado medido con el modelo local `qwen3:4b`:
+  34/41 casos correctos; la corrida remota no se realizó por la cuota gratuita de Gemini:
 
   ```bash
-  docker compose exec backend python manage.py evaluate_agent --provider gemini --output apps/assistant/evaluation/resultados/gemini.json
+  docker compose exec backend python manage.py evaluate_agent --provider ollama --output apps/assistant/evaluation/resultados/ollama.json
   docker compose exec backend python manage.py evaluate_agent --compare <resultado1.json> <resultado2.json>
   ```
 

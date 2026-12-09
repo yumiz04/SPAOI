@@ -41,6 +41,17 @@ def test_extract_text_from_content_blocks():
     assert extract_text(message) == "primera\nsegunda"
 
 
+def test_extract_text_drops_reasoning_left_in_the_answer():
+    # qwen3 sin razonamiento en Ollama: razona igual y solo cierra la etiqueta.
+    unopened = AIMessage(
+        content="Okay, the user asks for 252 units.\n</think>\n\nHay 252 unidades."
+    )
+    wrapped = AIMessage(content="<think>razonando</think>Respuesta final.")
+
+    assert extract_text(unopened) == "Hay 252 unidades."
+    assert extract_text(wrapped) == "Respuesta final."
+
+
 @override_settings(LLM_PROVIDER="desconocido")
 def test_unknown_provider_raises_configuration_error():
     with pytest.raises(ProviderConfigurationError):

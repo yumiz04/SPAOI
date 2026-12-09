@@ -6,6 +6,7 @@ Ejemplos::
     python manage.py evaluate_agent --provider ollama --category ventas --ids AMB-01
     python manage.py evaluate_agent --compare resultados/gemini.json resultados/ollama.json
     python manage.py evaluate_agent --provider ollama --resume resultados/ollama.json
+    python manage.py evaluate_agent --rescore resultados/ollama.json
 """
 
 from __future__ import annotations
@@ -17,7 +18,12 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.assistant.evaluation.dataset import DEFAULT_DATASET, DatasetError, load_dataset
 from apps.assistant.evaluation.report import render_comparison, render_summary
-from apps.assistant.evaluation.runner import resume_evaluation, run_evaluation, select_cases
+from apps.assistant.evaluation.runner import (
+    rescore_evaluation,
+    resume_evaluation,
+    run_evaluation,
+    select_cases,
+)
 from apps.assistant.exceptions import ProviderConfigurationError
 from apps.assistant.providers.factory import SUPPORTED_PROVIDERS, build_provider
 
@@ -47,6 +53,14 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--rescore",
+            metavar="RESULTADO",
+            help=(
+                "No llama al modelo: recalcula la puntuación de un resultado guardado "
+                "(quita el razonamiento de las respuestas y repite las consultas)."
+            ),
+        )
+        parser.add_argument(
             "--compare",
             nargs="+",
             metavar="RESULTADO",
@@ -56,6 +70,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options["compare"]:
             report = render_comparison([self._read(path) for path in options["compare"]])
+        elif options["rescore"]:
+            report = self._rescore(options)
         else:
             report = self._evaluate(options)
         self.stdout.write(report)
@@ -97,6 +113,17 @@ class Command(BaseCommand):
         result = run.to_dict()
         if options["output"]:
             self._write(options["output"], json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        return "\n" + render_summary(result)
+
+    def _rescore(self, options) -> str:
+        previous = self._read(options["rescore"])
+        try:
+            run = rescore_evaluation(load_dataset(options["dataset"]), previous)
+        except (DatasetError, ValueError) as exc:
+            raise CommandError(str(exc)) from exc
+        result = run.to_dict()
+        output = options["output"] or options["rescore"]
+        self._write(output, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
         return "\n" + render_summary(result)
 
     @staticmethod

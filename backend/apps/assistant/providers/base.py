@@ -6,6 +6,7 @@ plano. El resto del módulo no conoce qué proveedor está detrás.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -30,6 +31,23 @@ class LLMProvider(Protocol):
         ...
 
 
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
+_THINK_END = "</think>"
+
+
+def strip_reasoning(text: str) -> str:
+    """Quita el razonamiento que algunos modelos dejan dentro de la respuesta.
+
+    qwen3 con el razonamiento desactivado en Ollama sigue razonando, pero sin la
+    etiqueta de apertura: el texto llega como ``razonamiento…</think>respuesta``.
+    Ese razonamiento no es para el usuario y no debe evaluarse como respuesta.
+    """
+    text = _THINK_BLOCK.sub("", text)
+    if _THINK_END in text:
+        text = text.rsplit(_THINK_END, 1)[1]
+    return text.strip()
+
+
 def extract_text(message: BaseMessage) -> str:
     """Extrae texto de una respuesta de LangChain.
 
@@ -38,7 +56,7 @@ def extract_text(message: BaseMessage) -> str:
     """
     content = message.content
     if isinstance(content, str):
-        return content.strip()
+        return strip_reasoning(content)
 
     parts: list[str] = []
     for block in content:
@@ -48,7 +66,7 @@ def extract_text(message: BaseMessage) -> str:
             text = block.get("text")
             if isinstance(text, str):
                 parts.append(text)
-    return "\n".join(part.strip() for part in parts if part.strip()).strip()
+    return strip_reasoning("\n".join(part.strip() for part in parts if part.strip()))
 
 
 @dataclass(frozen=True)

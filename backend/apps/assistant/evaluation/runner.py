@@ -18,8 +18,9 @@ from typing import Any
 from django.utils import timezone
 from langchain_core.language_models.chat_models import BaseChatModel
 
-from apps.assistant.providers.base import LLMProvider
+from apps.assistant.providers.base import LLMProvider, strip_reasoning
 from apps.assistant.services import run_agent
+from apps.assistant.tools.registry import run_tool
 
 from .dataset import CATEGORIES, Case, Dataset
 from .scoring import Call, CaseScore, score_case, summarize_call
@@ -111,6 +112,8 @@ class EvaluationRun:
     inicio: str = field(default_factory=lambda: timezone.now().isoformat())
     # Casos que se volvieron a ejecutar tras un fallo de infraestructura.
     repetidos: list[str] = field(default_factory=list)
+    # Puntuación recalculada sin volver a llamar al modelo (``rescore_evaluation``).
+    repuntuado: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -123,6 +126,7 @@ class EvaluationRun:
             "modelo": self.modelo,
             "inicio": self.inicio,
             "repetidos": self.repetidos,
+            "repuntuado": self.repuntuado,
             "metricas": aggregate(self.resultados),
             "por_categoria": by_category(self.resultados),
             "casos": [result.to_dict() for result in self.resultados],
@@ -240,6 +244,61 @@ def resume_evaluation(
         resultados=[saved[case.id] for case in dataset.preguntas if case.id in saved],
         inicio=previous["inicio"],
         repetidos=[*previous.get("repetidos", []), *(case.id for case in retried)],
+    )
+
+
+def rescore_evaluation(dataset: Dataset, previous: dict[str, Any]) -> EvaluationRun:
+    """Vuelve a puntuar un resultado guardado sin llamar de nuevo al modelo.
+
+    Limpia de cada respuesta el razonamiento que el modelo dejó dentro del texto y
+    repite las llamadas a herramientas registradas (solo lectura, deterministas)
+    para recuperar los resultados completos que la fundamentación necesita.
+    """
+    if previous["dataset"]["version"] != dataset.version:
+        raise ValueError(
+            f"El resultado previo es del dataset v{previous['dataset']['version']}; "
+            f"se esperaba v{dataset.version}."
+        )
+    by_id = {case.id: case for case in dataset.preguntas}
+    unknown = {data["id"] for data in previous["casos"]} - set(by_id)
+    if unknown:
+        raise ValueError(
+            f"El resultado previo tiene casos que no están en el dataset: {sorted(unknown)}."
+        )
+    results = []
+    for data in previous["casos"]:
+        saved = CaseResult.from_dict(data)
+        answer = strip_reasoning(saved.respuesta) if saved.respuesta is not None else None
+        calls = [
+            Call(
+                herramienta=call.herramienta,
+                argumentos=call.argumentos,
+                resultado=run_tool(call.herramienta, call.argumentos).model_dump(mode="json"),
+            )
+            for call in saved.llamadas
+        ]
+        case = by_id[saved.id]
+        results.append(
+            CaseResult(
+                id=saved.id,
+                categoria=saved.categoria,
+                comportamiento=saved.comportamiento,
+                pregunta=saved.pregunta,
+                respuesta=answer,
+                llamadas=calls,
+                duracion_ms=saved.duracion_ms,
+                puntuacion=score_case(case, answer, calls),
+                error=saved.error,
+            )
+        )
+    return EvaluationRun(
+        dataset=dataset,
+        proveedor=previous["proveedor"],
+        modelo=previous["modelo"],
+        resultados=results,
+        inicio=previous["inicio"],
+        repetidos=previous.get("repetidos", []),
+        repuntuado=True,
     )
 
 

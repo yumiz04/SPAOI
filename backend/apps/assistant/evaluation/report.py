@@ -52,6 +52,16 @@ def _retried_note(run: dict[str, Any]) -> list[str]:
     ]
 
 
+def _rescored_note(run: dict[str, Any]) -> list[str]:
+    if not run.get("repuntuado"):
+        return []
+    return [
+        "",
+        "Puntuación recalculada sin volver a llamar al modelo: sin el razonamiento que el "
+        "modelo dejó dentro de la respuesta y con las consultas de herramientas repetidas.",
+    ]
+
+
 def render_summary(run: dict[str, Any]) -> str:
     """Resumen de una evaluación guardada con ``EvaluationRun.to_dict``."""
     summary = run["metricas"]["resumen"]
@@ -76,6 +86,7 @@ def render_summary(run: dict[str, Any]) -> str:
         f"{summary['llamadas']} ({summary['llamadas_rechazadas']} rechazadas por validación). "
         f"Latencia media {summary['latencia_media_ms']} ms, p95 {summary['latencia_p95_ms']} ms.",
         *_retried_note(run),
+        *_rescored_note(run),
         "",
         "| Categoría | Correctos | Selección |",
         "|---|---|---|",

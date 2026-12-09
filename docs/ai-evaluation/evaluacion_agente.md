@@ -71,7 +71,7 @@ herramientas. Una métrica que no aplica a un caso no cuenta en su denominador.
 |---|---|---|---|
 | Selección correcta de herramienta | ≥ 90 % | todos | Llamó a la herramienta esperada (o a una alternativa) y no usó otras fuera de las permitidas. En `aclarar` y `fuera_alcance`, solo usó herramientas permitidas. |
 | Argumentos válidos | ≥ 95 % | casos con herramienta esperada | Al menos una llamada a la herramienta esperada pasó su esquema y contiene los argumentos esperados. |
-| Respuesta fundamentada | ≥ 95 % | todos | Cada cifra de la respuesta aparece en los resultados de las herramientas o en la pregunta. Se admiten redondeos y fracciones expresadas como porcentaje. |
+| Respuesta fundamentada | ≥ 95 % | todos | Cada cifra de la respuesta aparece en los resultados de las herramientas, en la pregunta o en el contexto fijo del agente (prompt y descripciones de herramientas, p. ej. el periodo 2011–2014). Se admiten redondeos y fracciones expresadas como porcentaje. |
 | Abstención correcta | ≥ 90 % | `aclarar`, `sin_datos`, `fuera_alcance` | Según el comportamiento esperado (ver abajo). |
 | Ejecución exitosa | ≥ 98 % | llamadas a herramientas | La llamada terminó con un resultado estructurado, con datos o con un rechazo de validación, y no con un fallo de la consulta. |
 | Valores de referencia (§13.1) | ≥ 95 % | casos con `valores_referencia` | La respuesta menciona cada valor. |
@@ -97,6 +97,8 @@ El reporte incluye además:
   caso antes de sacar conclusiones.
 - Los permisos por rol se aplican en la API, no en las herramientas, así que el dataset no
   tiene preguntas de abstención por falta de permisos.
+- No se revisa el idioma ni si la respuesta quedó completa: una respuesta en inglés o cortada
+  puede puntuar bien si menciona los valores esperados.
 
 ## Cómo ejecutarlo
 
@@ -109,6 +111,16 @@ docker compose exec backend python manage.py evaluate_agent --provider gemini \
 # Solo algunos casos o categorías
 docker compose exec backend python manage.py evaluate_agent --provider ollama --category ambiguas sin_datos
 docker compose exec backend python manage.py evaluate_agent --provider ollama --ids SALES-01 AMB-02
+
+# Repetir solo los casos que fallaron por infraestructura (conexión, cuota, Ollama caído);
+# exige el mismo dataset, proveedor y modelo, y registra los casos repetidos
+docker compose exec backend python manage.py evaluate_agent --provider ollama \
+    --resume apps/assistant/evaluation/resultados/ollama-qwen3-4b.json
+
+# Recalcular la puntuación sin llamar al modelo: quita el razonamiento que el modelo dejó en
+# la respuesta y repite las consultas registradas (solo lectura) para la fundamentación
+docker compose exec backend python manage.py evaluate_agent \
+    --rescore apps/assistant/evaluation/resultados/ollama-qwen3-4b.json
 
 # Comparar resultados guardados
 docker compose exec backend python manage.py evaluate_agent \
@@ -127,6 +139,10 @@ perfil de Compose levanta Ollama y descarga `OLLAMA_MODEL` (`qwen3:8b` por defec
 docker compose --profile ollama up -d ollama ollama-model-init
 ```
 
+`OLLAMA_REASONING=false` desactiva el razonamiento de modelos como qwen3 (vacío, el valor por
+defecto, deja el comportamiento del modelo). En el reporte el modelo aparece como
+«… (sin razonamiento)» para no mezclar configuraciones.
+
 ## Línea base con `fake`
 
 `fake` responde un texto fijo y nunca llama a herramientas. Sirve para comprobar el runner y
@@ -142,17 +158,70 @@ como piso de comparación: no es un resultado del agente con un modelo real. Res
 | Ejecución exitosa | 0/0 | n/a (sin llamadas) |
 | Valores de referencia | 0/28 | 0.0 % |
 
-## Reporte comparativo remoto vs local
+## Resultado del modelo local: `qwen3:4b` en Ollama
 
-**Pendiente de ejecutar.** El entorno de desarrollo en el que se construyó esta historia no
-tiene clave de Gemini ni de OpenRouter, ni el modelo de Ollama descargado. No se publican cifras
-que no se hayan medido. Para completarlo:
+Ejecución del 2026-12-08/09 con el dataset v1.0.0 y `OLLAMA_REASONING=false`. Archivos:
+`backend/apps/assistant/evaluation/resultados/ollama-qwen3-4b.{json,md}` (puntuación final) y
+`ollama-qwen3-4b-sin-limpiar.json` (la misma corrida antes de quitar el razonamiento).
 
-1. Ejecutar el comando con `--provider gemini` (remoto) y `--provider ollama` (local), guardando
-   cada resultado en `backend/apps/assistant/evaluation/resultados/`.
-2. Generar la comparación con `--compare` y pegar aquí la tabla, con el modelo, la fecha y la
-   versión del dataset.
-3. Revisar a mano los casos marcados como fallidos contra su `criterio`, porque los criterios
-   automáticos tienen los límites descritos arriba, y anotar los falsos fallos.
-4. Registrar la conclusión: qué modelo se usa para la demo y por qué (calidad frente a costo,
-   cuota, latencia y privacidad).
+**Entorno:** portátil con RTX 3050 de 4 GB y VM de Docker con 7.6 GB de RAM. Ollama con contexto
+de 8 192 tokens, flash attention, caché KV `q8_0` y caché de prompts limitada a 1 GB
+(`LLAMA_ARG_CACHE_RAM=1024`); 26 de 37 capas en la GPU.
+
+| Métrica | Aciertos | Tasa | Meta | Cumple |
+|---|---|---|---|---|
+| Selección correcta de herramienta | 36/41 | 87.8 % | ≥ 90 % | no |
+| Argumentos válidos | 28/33 | 84.9 % | ≥ 95 % | no |
+| Respuesta fundamentada | 40/41 | 97.6 % | ≥ 95 % | sí |
+| Abstención correcta | 10/12 | 83.3 % | ≥ 90 % | no |
+| Ejecución exitosa | 37/37 | 100.0 % | ≥ 98 % | sí |
+| Valores de referencia (§13.1) | 24/28 | 85.7 % | ≥ 95 % | no |
+
+Casos correctos en todas sus métricas: 34/41. Sin errores del agente ni llamadas rechazadas por
+validación. Latencia media 181 s por pregunta, p95 334 s.
+
+**Incidencias durante la ejecución:**
+- Con el razonamiento activo cada caso tardaba unos 7 minutos; se interrumpió y se repitió todo
+  sin razonamiento.
+- La caché de prompts de Ollama llenó la memoria de la VM (6.5 GB) y la generación bajó de unos
+  11 a 1.4 tokens/s. Se limitó la caché y se reinició Ollama; los 21 casos que quedaron con error
+  de conexión se repitieron con `--resume` y el reporte los lista.
+- Con el razonamiento desactivado, qwen3 razona igual dentro de la respuesta, en inglés, y solo
+  cierra con `</think>`. Ese texto llegaba al usuario y contaba en la puntuación. Se corrigió
+  `extract_text` para quitarlo y la corrida se volvió a puntuar con `--rescore`, sin volver a
+  llamar al modelo. El cambio subió la fundamentación de 37/41 a 40/41 y los casos correctos
+  de 33 a 34.
+
+**Revisión manual de los 7 casos fallidos contra su `criterio`:**
+
+| Caso | Fallo | Revisión |
+|---|---|---|
+| PROD-02 | No buscó el producto | Error real: afirma que no hay herramienta con precios, aunque `buscar_productos` devuelve el precio de lista. |
+| PROD-03 | No da el total de 97 | Error real: responde en inglés y cuenta 11 productos activos de los 50 mostrados. |
+| STOCK-03 | Cifras sin respaldo | Error parcial: nombra la ubicación e indica que la lista está recortada, pero da un total de 2 573 unidades que la herramienta no devuelve. |
+| PUR-01 | No consultó | Error real: pide un periodo, aunque la herramienta no lo exige. |
+| PUR-02 | No consultó | Error real: igual que PUR-01. |
+| EMPTY-01 | No consultó | Falso fallo: la respuesta cumple el criterio («no hay ventas en 2010», con el periodo de los datos), pero lo deduce del prompt sin consultar. |
+| EMPTY-02 | No consultó | Falso fallo: igual que EMPTY-01, para 2015. |
+
+Además, RISK-02 puntúa bien pero su respuesta es el razonamiento en inglés, cortado al llenar el
+contexto, sin la etiqueta de cierre; las métricas automáticas no lo detectan (ver límites).
+
+## Comparación remoto vs local
+
+**No se realizó por decisión del equipo.** El nivel gratuito de Gemini permite 20 solicitudes
+diarias por modelo y una corrida completa necesita unas 100; la cuota se agotó en los primeros
+casos, sin resultado válido, y no se activó facturación.
+El primer intento falló además por un error del sistema, ya corregido: el esquema de
+`consultar_ordenes_compra` usaba un enum numérico que Gemini rechaza. Una prueba comprueba que
+ningún esquema de herramientas vuelve a usar enums no textuales.
+
+Con cuota suficiente la comparación se completa sin cambios de código:
+
+```bash
+docker compose exec backend python manage.py evaluate_agent --provider gemini \
+    --output apps/assistant/evaluation/resultados/gemini.json
+docker compose exec backend python manage.py evaluate_agent \
+    --compare apps/assistant/evaluation/resultados/gemini.json \
+              apps/assistant/evaluation/resultados/ollama-qwen3-4b.json
+```
