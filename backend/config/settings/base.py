@@ -166,6 +166,14 @@ CSRF_FAILURE_VIEW = "apps.core.csrf.csrf_failure"
 LLM_PROVIDER = env("LLM_PROVIDER", "fake").strip().lower()
 LLM_TEMPERATURE = float(env("LLM_TEMPERATURE", "0"))
 LLM_MAX_TOKENS = int(env("AGENT_MAX_TOKENS", "4000"))
+# Límites del grafo del agente por mensaje (H26): llamadas al LLM, llamadas a
+# herramientas, tokens consumidos (entrada + salida), tiempo y reintentos de
+# fallos transitorios del proveedor.
+AGENT_MAX_ITERATIONS = int(env("AGENT_MAX_ITERATIONS", "6"))
+AGENT_MAX_TOOL_CALLS = int(env("AGENT_MAX_TOOL_CALLS", "8"))
+AGENT_TOKEN_BUDGET = int(env("AGENT_TOKEN_BUDGET", "40000"))
+AGENT_TIMEOUT_SECONDS = float(env("AGENT_TIMEOUT_SECONDS", "300"))
+AGENT_LLM_RETRIES = int(env("AGENT_LLM_RETRIES", "1"))
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3.8-flash")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")

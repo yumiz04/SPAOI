@@ -12,10 +12,11 @@ from apps.accounts.tests.helpers import create_user, login
 from apps.assistant.audit import REDACTED, summarize_arguments, summarize_result
 from apps.assistant.exceptions import AgentUnavailable
 from apps.assistant.models import Conversacion, EventoAgente, Mensaje
+from apps.assistant.providers.base import LangChainProvider
 from apps.assistant.services import TITLE_LENGTH, AgentService
 from apps.assistant.tools import TOOLS_BY_NAME
 
-from .fakes import scripted_provider, tool_call
+from .fakes import FlakyChatModel, scripted_provider, tool_call
 
 pytestmark = pytest.mark.django_db(databases=["default", "aw"])
 
@@ -151,10 +152,11 @@ def test_continuing_a_conversation_appends_messages(user):
 
 
 def test_failed_answer_is_not_persisted(user):
-    loop = [tool_call("consultar_proveedores", {}) for _ in range(20)]
+    broken = FlakyChatModel(script=[AIMessage(content="No llega.")], failures=1, transient=False)
+    provider = LangChainProvider(name="guion", model="guion", chat_model=broken)
 
     with pytest.raises(AgentUnavailable):
-        AgentService(provider=scripted_provider(*loop)).chat(message="Proveedores", user=user)
+        AgentService(provider=provider).chat(message="Proveedores", user=user)
 
     assert not Conversacion.objects.exists()
     assert not Mensaje.objects.exists()

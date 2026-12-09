@@ -57,6 +57,25 @@ class ScriptedChatModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=message)])
 
 
+class FlakyChatModel(ScriptedChatModel):
+    """Falla ``failures`` veces (transitorio o no) antes de seguir el guion."""
+
+    failures: int = 0
+    transient: bool = True
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        if self.failures > 0:
+            self.failures -= 1
+            raise TimeoutError("lento") if self.transient else ValueError("respuesta inválida")
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
 def scripted_provider(*script: AIMessage) -> LangChainProvider:
     return LangChainProvider(
         name="guion", model="guion", chat_model=ScriptedChatModel(script=list(script))

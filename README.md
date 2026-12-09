@@ -176,6 +176,10 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ```
 
   Detalle en `docs/ai-evaluation/pronostico_demanda.md`.
+- Agente orquestado con LangGraph (H26): grafo de estados con nodos interpretar, planificar,
+  ejecutar herramienta, validar y responder; límites por mensaje de iteraciones, herramientas,
+  tokens y tiempo (`AGENT_*` en `.env.example`) y reintentos de fallos transitorios. Diagrama en
+  `docs/architecture/agente_langgraph.md`.
 - Evaluación del agente (H28): un dataset versionado de 41 preguntas por función mide la
   selección de herramienta, los argumentos, la fundamentación, la abstención y la ejecución
   (§13.2) y permite comparar proveedores. Resultado medido con el modelo local `qwen3:4b`:
