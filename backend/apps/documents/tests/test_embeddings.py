@@ -79,6 +79,26 @@ def test_ollama_provider_builds_without_network(settings):
     assert build_embedding_provider("ollama").name == "ollama"
 
 
+@pytest.mark.parametrize("model", ["nomic-embed-text", "nomic-embed-text:latest"])
+def test_nomic_receives_its_task_prefixes(settings, model):
+    settings.OLLAMA_EMBEDDING_MODEL = model
+
+    provider = build_embedding_provider("ollama")
+
+    assert (provider._document_prefix, provider._query_prefix) == (
+        "search_document: ",
+        "search_query: ",
+    )
+
+
+def test_other_ollama_models_get_no_prefix(settings):
+    settings.OLLAMA_EMBEDDING_MODEL = "mxbai-embed-large"
+
+    provider = build_embedding_provider("ollama")
+
+    assert (provider._document_prefix, provider._query_prefix) == ("", "")
+
+
 class _FakeModel:
     def __init__(self, dimensions: int, fail: bool = False) -> None:
         self.dimensions = dimensions
@@ -104,6 +124,24 @@ def test_langchain_adapter_normalizes_and_passes_kwargs():
     assert len(vectors) == 2
     assert math.isclose(sum(v * v for v in vectors[0]), 1.0)
     assert model.kwargs == {"task_type": "X"}
+
+
+def test_langchain_adapter_adds_task_prefixes():
+    class Recorder(_FakeModel):
+        texts: list[str] = []
+
+        def embed_documents(self, texts, **kwargs):
+            Recorder.texts = list(texts)
+            return super().embed_documents(texts, **kwargs)
+
+    provider = _LangChainEmbeddings(
+        "prueba", Recorder(EMBEDDING_DIMENSIONS), prefixes=("doc: ", "consulta: ")
+    )
+
+    provider.embed_documents(["lotes"])
+    assert Recorder.texts == ["doc: lotes"]
+    provider.embed_query("caducidad")
+    assert Recorder.texts == ["consulta: caducidad"]
 
 
 def test_langchain_adapter_rejects_wrong_dimension():

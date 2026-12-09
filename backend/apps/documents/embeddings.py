@@ -4,6 +4,8 @@
   palabras vacías) y bigramas. No usa red, claves ni modelos descargados; sirve
   para desarrollo y pruebas y captura coincidencias léxicas, no sinónimos.
 - ``ollama``: modelo de embeddings servido por Ollama (``OLLAMA_EMBEDDING_MODEL``).
+  Los modelos entrenados con prefijos de tarea (``nomic-embed-text``) los reciben:
+  ``search_document:`` al indexar y ``search_query:`` al buscar.
 - ``gemini``: API de Gemini (``GEMINI_EMBEDDING_MODEL``) con 768 dimensiones.
 
 Todos devuelven vectores normalizados de ``EMBEDDING_DIMENSIONS``. Las claves
@@ -24,6 +26,12 @@ from django.conf import settings
 from apps.documents.models import EMBEDDING_DIMENSIONS
 
 SUPPORTED_PROVIDERS = ("local", "ollama", "gemini")
+
+# Prefijos de tarea (documento, consulta) de los modelos de Ollama que los exigen.
+# Sin ellos ``nomic-embed-text`` separa peor una pregunta relevante de una ajena.
+OLLAMA_TASK_PREFIXES: dict[str, tuple[str, str]] = {
+    "nomic-embed-text": ("search_document: ", "search_query: "),
+}
 
 _WORD = re.compile(r"[a-z0-9]+")
 
@@ -117,13 +125,22 @@ class LocalHashingEmbeddings:
 class _LangChainEmbeddings:
     """Adapta un modelo de embeddings de LangChain y valida su salida."""
 
-    def __init__(self, name: str, model, document_kwargs=None, query_kwargs=None) -> None:
+    def __init__(
+        self,
+        name: str,
+        model,
+        document_kwargs=None,
+        query_kwargs=None,
+        prefixes: tuple[str, str] = ("", ""),
+    ) -> None:
         self.name = name
         self._model = model
         self._document_kwargs = document_kwargs or {}
         self._query_kwargs = query_kwargs or {}
+        self._document_prefix, self._query_prefix = prefixes
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        texts = [f"{self._document_prefix}{text}" for text in texts]
         try:
             vectors = self._model.embed_documents(texts, **self._document_kwargs)
         except Exception as exc:  # noqa: BLE001 - se informa sin detalles del proveedor
@@ -132,7 +149,7 @@ class _LangChainEmbeddings:
 
     def embed_query(self, text: str) -> list[float]:
         try:
-            vector = self._model.embed_query(text, **self._query_kwargs)
+            vector = self._model.embed_query(f"{self._query_prefix}{text}", **self._query_kwargs)
         except Exception as exc:  # noqa: BLE001
             raise EmbeddingError(f"El proveedor {self.name} no respondió.") from exc
         return _checked([vector], 1)[0]
@@ -144,7 +161,10 @@ def _ollama() -> EmbeddingProvider:
     model = OllamaEmbeddings(
         model=settings.OLLAMA_EMBEDDING_MODEL, base_url=settings.OLLAMA_BASE_URL
     )
-    return _LangChainEmbeddings("ollama", model)
+    base_name = settings.OLLAMA_EMBEDDING_MODEL.split(":", 1)[0]
+    return _LangChainEmbeddings(
+        "ollama", model, prefixes=OLLAMA_TASK_PREFIXES.get(base_name, ("", ""))
+    )
 
 
 def _gemini() -> EmbeddingProvider:

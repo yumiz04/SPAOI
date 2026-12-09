@@ -24,3 +24,8 @@ DATABASES["aw"] = {
 LLM_PROVIDER = "fake"
 GEMINI_API_KEY = ""
 OPENROUTER_API_KEY = ""
+
+# Embeddings deterministas y el umbral calibrado para ellos (H20): las pruebas no
+# dependen del proveedor ni del umbral del `.env` local (p. ej. ollama con 0.66).
+EMBEDDING_PROVIDER = "local"
+RAG_MIN_SIMILARITY = 0.12
