@@ -74,6 +74,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Después de la autenticación para registrar el usuario de cada solicitud (H29).
+    "apps.core.observability.RequestLogMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -165,6 +167,8 @@ CSRF_FAILURE_VIEW = "apps.core.csrf.csrf_failure"
 # u `openrouter` mediante LLM_PROVIDER. Ninguna clave sale del backend.
 LLM_PROVIDER = env("LLM_PROVIDER", "fake").strip().lower()
 LLM_TEMPERATURE = float(env("LLM_TEMPERATURE", "0"))
+# Con `fake`, busca el mensaje en el catálogo con una herramienta (pruebas E2E, H29).
+FAKE_LLM_TOOLS = env_bool("FAKE_LLM_TOOLS", default=False)
 LLM_MAX_TOKENS = int(env("AGENT_MAX_TOKENS", "4000"))
 # Límites del grafo del agente por mensaje (H26): llamadas al LLM, llamadas a
 # herramientas, tokens consumidos (entrada + salida), tiempo y reintentos de
@@ -236,20 +240,28 @@ SPECTACULAR_SETTINGS = {
 }
 
 # --- Logging -------------------------------------------------------------
-# Sin datos sensibles: sólo nivel, logger y mensaje.
+# Sin datos sensibles: nivel, logger, mensaje y, por solicitud, método, ruta
+# patrón, estado, duración e identificador (H29). LOG_FORMAT=json escribe una
+# línea JSON por registro; `text` (por defecto) es legible en la consola.
+LOG_FORMAT = env("LOG_FORMAT", "text").strip().lower()
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "request_id": {"()": "apps.core.observability.RequestIdFilter"},
+    },
     "formatters": {
         "console": {
-            "format": "{levelname} {asctime} {name} {message}",
+            "format": "{levelname} {asctime} {name} [{request_id}] {message}",
             "style": "{",
         },
+        "json": {"()": "apps.core.observability.JsonFormatter"},
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "console",
+            "formatter": "json" if LOG_FORMAT == "json" else "console",
+            "filters": ["request_id"],
         },
     },
     "root": {

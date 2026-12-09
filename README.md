@@ -180,6 +180,17 @@ docker compose exec backend ruff check . && docker compose exec backend ruff for
   ejecutar herramienta, validar y responder; límites por mensaje de iteraciones, herramientas,
   tokens y tiempo (`AGENT_*` en `.env.example`) y reintentos de fallos transitorios. Diagrama en
   `docs/architecture/agente_langgraph.md`.
+- Pruebas E2E, seguridad y observabilidad (H29): flujo Playwright de 10 pasos (§14.4), pruebas
+  de seguridad de la §14.5 sobre todas las rutas de la API, logs estructurados
+  (`LOG_FORMAT=json`, cabecera `X-Request-ID`) y medición p95 sin LLM:
+
+  ```bash
+  LLM_PROVIDER=fake FAKE_LLM_TOOLS=true docker compose up -d
+  cd e2e && npm install && npm run install-browser && npm test
+  docker compose exec backend python manage.py measure_performance --repeticiones 30
+  ```
+
+  Detalle en `docs/architecture/pruebas_e2e_seguridad.md`.
 - Evaluación del agente (H28): un dataset versionado de 41 preguntas por función mide la
   selección de herramienta, los argumentos, la fundamentación, la abstención y la ejecución
   (§13.2) y permite comparar proveedores. Resultado medido con el modelo local `qwen3:4b`:

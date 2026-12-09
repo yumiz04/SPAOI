@@ -560,6 +560,22 @@ Pruebas en `apps/assistant/tests/test_graph.py` con modelos guionizados.
 **No incluye** la confirmación con el profesor de agente único frente a nodos especializados
 (subtarea de Amado), ni la interrupción de una llamada al LLM en curso al vencer el tiempo.
 
+## Alcance de H29
+
+Pruebas E2E, seguridad y observabilidad (detalle en `docs/architecture/pruebas_e2e_seguridad.md`):
+
+- `apps/core/observability.py`: `RequestLogMiddleware` (una línea por solicitud con ruta patrón,
+  estado, duración, usuario e identificador `X-Request-ID`), `RequestIdFilter` y `JsonFormatter`
+  (`LOG_FORMAT=json`).
+- `python manage.py measure_performance`: p50/p95 de la API sin LLM y de las consultas
+  operativas, dentro de una transacción que se revierte.
+- `apps/core/tests/test_security.py`: la §14.5 sobre todas las rutas de la API (anónimo,
+  permisos, CSRF, inyección SQL, secretos en logs, errores sin trazas).
+- `FAKE_LLM_TOOLS=true` hace que `fake` busque el mensaje con `buscar_productos`, para el flujo
+  E2E; por defecto no llama herramientas.
+- Playwright en `e2e/` (raíz del repositorio): flujo de 10 pasos de la §14.4 y comprobaciones
+  de seguridad desde el navegador.
+
 ## Alcance de H28
 
 Evaluación del agente con un dataset versionado (detalle y resultados en
