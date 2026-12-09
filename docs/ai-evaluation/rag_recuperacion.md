@@ -44,6 +44,29 @@ por defecto `RAG_MIN_SIMILARITY=0.12`. Las preguntas y los criterios viven en
 - Con el umbral, una pregunta ajena no recibe fragmentos y el agente debe decir que los
   documentos no cubren la pregunta en lugar de responder con conocimiento general.
 
+## Calibración con `ollama` (`nomic-embed-text`)
+
+Medida el 2026-12-09 con las mismas 14 preguntas y 8 preguntas ajenas (capital de Francia,
+receta de pastel, clima, futbol, Python, chiste, precio del dólar, película). El modelo recibe
+sus prefijos de tarea: `search_document:` al indexar y `search_query:` al buscar.
+
+| Medida | Sin prefijos | Con prefijos |
+|---|---|---|
+| Exactitud top-1 (sin umbral) | 11/14 | 11/14 |
+| Recall@3 (sin umbral) | 13/14 | 13/14 |
+| Menor similitud de una pregunta relevante (top-3) | 0.619 | 0.670 |
+| Mayor similitud de una pregunta ajena | 0.614 | 0.643 |
+
+Con prefijos, **`RAG_MIN_SIMILARITY=0.66`** da recall@3 de 13/14 (93 %) y descarta las 8
+preguntas ajenas; con 0.12 no descarta ninguna. Sin prefijos el mejor umbral era 0.62, con
+recall@3 de 12/14 y un margen de solo 0.005.
+
+- El margen sigue siendo estrecho (0.643 frente a 0.670): conviene revisarlo con más preguntas
+  si se agregan documentos.
+- «¿Qué rangos tiene el riesgo de desabasto?» queda fuera del top-3 con Ollama: el documento
+  correcto aparece en el lugar 5.
+- Tras cambiar de modelo o de prefijos hay que reindexar: los vectores no son comparables.
+
 ## Defensa contra instrucciones inyectadas
 
 `apps/documents/tests/test_safety.py` y `apps/assistant/tests/test_rag_tool.py` comprueban que:
