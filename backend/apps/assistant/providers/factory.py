@@ -22,7 +22,11 @@ def build_provider(name: str | None = None) -> LLMProvider:
     name = (name or settings.LLM_PROVIDER).strip().lower()
 
     if name == "fake":
-        return LangChainProvider(name="fake", model="fake", chat_model=FakeChatModel())
+        return LangChainProvider(
+            name="fake",
+            model="fake",
+            chat_model=FakeChatModel(use_tools=settings.FAKE_LLM_TOOLS),
+        )
 
     if name == "gemini":
         if not settings.GEMINI_API_KEY:

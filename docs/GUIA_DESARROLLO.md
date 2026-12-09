@@ -145,6 +145,8 @@ AGENT_MAX_TOOL_CALLS=8
 AGENT_TOKEN_BUDGET=40000
 AGENT_TIMEOUT_SECONDS=300
 AGENT_LLM_RETRIES=1
+FAKE_LLM_TOOLS=false
+LOG_FORMAT=text
 ```
 
 ---
@@ -263,7 +265,7 @@ documentación pendiente. Lista hallazgos; no corrijas nada todavía.
 | Backend | `ruff check . && ruff format --check . && pytest --cov` | Sí |
 | Frontend | `npm run lint && npm run typecheck && npm test && npm run build` | Sí |
 | Agente | `pytest apps/assistant` con `LLM_PROVIDER=fake`; runner de evaluación (H28) antes de cada entrega | Sí / por entrega |
-| E2E | `npx playwright test` con el stack levantado | Desde fase 4 |
+| E2E | `cd e2e && npx playwright test` con el stack levantado (`LLM_PROVIDER=fake FAKE_LLM_TOOLS=true`) | Desde fase 4 |
 | Infra | `docker compose config` y `docker compose up --build` en limpio | Al tocar compose/Dockerfiles |
 
 Metas de la especificación (§13): exactitud de consultas ≥ 95 %, selección de herramienta ≥ 90 %,

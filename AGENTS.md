@@ -40,7 +40,7 @@ docker compose exec backend python manage.py migrate
 docker compose exec backend pytest            # pruebas backend
 docker compose exec backend ruff check . && ruff format --check .
 cd frontend && npm run lint && npm run typecheck && npm test && npm run build
-npx playwright test                           # E2E (stack levantado)
+cd e2e && npx playwright test                 # E2E (stack con LLM_PROVIDER=fake FAKE_LLM_TOOLS=true)
 ```
 
 Antes de dar una tarea por terminada ejecuta las pruebas y linters del área que tocaste y reporta el resultado.

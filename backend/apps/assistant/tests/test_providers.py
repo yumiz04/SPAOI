@@ -105,3 +105,30 @@ def test_ollama_reasoning_can_be_disabled():
 
     assert provider.chat_model.reasoning is False
     assert provider.model.endswith("(sin razonamiento)")
+
+
+@override_settings(LLM_PROVIDER="fake", FAKE_LLM_TOOLS=False)
+def test_fake_never_calls_tools_by_default():
+    provider = build_provider()
+
+    reply = provider.chat_model.invoke([HumanMessage(content="Water Bottle")])
+
+    assert reply.tool_calls == []
+    assert reply.content == FAKE_ANSWER
+
+
+@pytest.mark.django_db(databases=["default", "aw"])
+@override_settings(LLM_PROVIDER="fake", FAKE_LLM_TOOLS=True)
+def test_fake_with_tools_searches_the_catalog_and_reports_the_result():
+    from apps.assistant.services import AgentService
+
+    result = AgentService(provider=build_provider()).chat(message="¿Water Bottle?")
+
+    assert result.tools_used == ["buscar_productos"]
+    item = result.data["items"][0]
+    assert item["filtros"]["texto"] == "Water Bottle"
+    assert result.sources == ["AdventureWorks · production.product"]
+    # Resume solo lo que devolvió la herramienta.
+    total = item["data"]["total"]
+    expected = "No encontré productos" if total == 0 else f"Encontré {total} productos"
+    assert expected in result.answer
