@@ -25,12 +25,13 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
-from apps.assistant.audit import summarize_arguments, summarize_result
+from apps.assistant.audit import bounded, summarize_arguments, summarize_result
 from apps.assistant.exceptions import AgentUnavailable, ProviderConfigurationError
 from apps.assistant.graph import AgentLimits, build_agent_graph
 from apps.assistant.models import Conversacion, EventoAgente, Mensaje
@@ -178,7 +179,73 @@ def run_agent(
         trace.tokens,
         trace.reintentos,
     )
+    if settings.AGENT_LOG_STRUCTURED:
+        _log_structured(trace)
     return trace
+
+
+# Filas de ``data.resultados`` que se escriben en el log estructurado.
+STRUCTURED_LOG_ROWS = 3
+
+
+def _trimmed(result: dict[str, Any]) -> dict[str, Any]:
+    """Resultado de herramienta acotado para el log: pocas filas y textos cortos."""
+    data = result.get("data")
+    if not isinstance(data, dict):
+        return bounded(result)
+    rows = data.get("resultados")
+    shown: Any = rows
+    if isinstance(rows, list):
+        shown = [bounded(row) for row in rows[:STRUCTURED_LOG_ROWS]]
+        if len(rows) > STRUCTURED_LOG_ROWS:
+            shown.append(f"… {len(rows) - STRUCTURED_LOG_ROWS} filas más (omitidas en el log)")
+    rest = bounded({key: value for key, value in data.items() if key != "resultados"})
+    head = bounded({key: value for key, value in result.items() if key != "data"})
+    return {**head, "data": {**rest, "resultados": shown}}
+
+
+def _as_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, indent=2, default=str)
+
+
+def _log_structured(trace: AgentTrace) -> None:
+    """Salida estructurada de la ejecución: cada herramienta y la respuesta final.
+
+    No incluye el mensaje del usuario ni el texto de la respuesta: solo los
+    argumentos que generó el modelo, los resultados de las herramientas y los
+    campos estructurados que recibe el frontend.
+    """
+    for number, call in enumerate(trace.calls, start=1):
+        logger.info(
+            "Agente · herramienta %s/%s: %s (%s ms)\nargumentos = %s\nresultado = %s",
+            number,
+            len(trace.calls),
+            call.herramienta,
+            call.duracion_ms,
+            _as_json(summarize_arguments(call.argumentos)),
+            _as_json(_trimmed(call.resultado)),
+        )
+    logger.info(
+        "Agente · respuesta estructurada = %s",
+        _as_json(
+            {
+                "motivo_fin": trace.motivo_fin,
+                "tools_used": trace.tools_used,
+                "sources": trace.sources,
+                "items": [
+                    {
+                        "herramienta": item.get("herramienta"),
+                        "ok": item.get("ok"),
+                        "total": (item.get("data") or {}).get("total"),
+                        "error": item.get("error"),
+                    }
+                    for item in trace.items
+                ],
+                "answer_caracteres": len(trace.answer),
+                "tokens": trace.tokens,
+            }
+        ),
+    )
 
 
 def system_prompt_for(message: str) -> str:

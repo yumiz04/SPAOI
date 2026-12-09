@@ -53,6 +53,11 @@ def _sanitize(value: Any, depth: int = 0) -> Any:
     return _shorten(str(value))
 
 
+def bounded(value: Any) -> Any:
+    """Copia acotada (textos, claves y elementos) y sin claves que parezcan secretos."""
+    return _sanitize(value)
+
+
 def summarize_arguments(arguments: Any) -> dict[str, Any]:
     """Argumentos tal como los pidió el modelo, acotados y sin secretos."""
     if not isinstance(arguments, dict):
