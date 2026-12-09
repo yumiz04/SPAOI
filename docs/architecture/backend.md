@@ -129,7 +129,9 @@ assistant/
 │   ├── base.py       # protocolo LLMProvider + adaptador LangChain
 │   ├── fake.py       # modelo determinista para pruebas y demos
 │   └── factory.py    # build_provider() según LLM_PROVIDER
-├── services.py       # AgentService: prompt + proveedor + ChatResult
+├── services.py       # AgentService: prompt + proveedor + ChatResult; run_agent
+├── evaluation/       # dataset versionado, métricas y runner de evaluación (H28)
+├── management/commands/evaluate_agent.py
 ├── serializers.py    # contrato del chat (§12.1)
 ├── views.py · urls.py
 └── tests/
@@ -537,3 +539,36 @@ Administración de los umbrales de riesgo para la pantalla de parámetros:
   alta ≤ 3, para que las funciones de pertenencia queden dentro de sus universos.
 
 Pruebas en `apps/risk/tests/test_risk_config_api.py`.
+
+## Alcance de H28
+
+Evaluación del agente con un dataset versionado (detalle y resultados en
+`docs/ai-evaluation/evaluacion_agente.md`):
+
+- `apps/assistant/evaluation/data/agente_v1.json`: 41 preguntas de las diez categorías de la
+  §14.3. Cada una registra la herramienta y los argumentos esperados, el resultado de
+  referencia, los valores que debe mencionar la respuesta y el criterio de corrección.
+- `evaluation/dataset.py` valida el dataset contra el registro de herramientas;
+  `scoring.py` puntúa cada respuesta con las métricas de la §13.2; `runner.py` ejecuta cada caso
+  con un agente nuevo y agrega tasas, metas, latencia media y p95; `report.py` genera el
+  resumen y la comparación entre proveedores en Markdown.
+- `services.run_agent` expone la traza del agente (respuesta y llamadas con argumentos y
+  resultado) sin persistir nada; el chat sigue usando `AgentService`.
+- `providers.factory.build_provider(name)` acepta el proveedor explícito para comparar modelos
+  sin cambiar `LLM_PROVIDER`.
+- Comando `python manage.py evaluate_agent [--provider] [--ids] [--category] [--output]
+  [--markdown] [--resume] [--rescore] [--compare]`. `--resume` repite solo los casos con fallos
+  de infraestructura; `--rescore` vuelve a puntuar sin llamar al modelo.
+- `providers.base.extract_text` quita el razonamiento que algunos modelos dejan dentro de la
+  respuesta (`…</think>`), en el chat y en la evaluación.
+- `OLLAMA_REASONING` (vacío por defecto) permite desactivar el razonamiento de Ollama.
+- El esquema de `consultar_ordenes_compra.estado` es un entero de 1 a 4 en lugar de un enum
+  numérico, que Gemini rechazaba.
+
+Pruebas en `apps/assistant/tests/test_evaluation.py` con `fake` y un modelo guionizado; ninguna
+depende de una API real.
+
+Resultado del modelo local (`qwen3:4b`, 34/41 casos correctos) en el documento de evaluación.
+
+**No incluye** la corrida con el modelo remoto (no se realizó por la cuota gratuita de Gemini), la
+evaluación automática en CI ni un juez LLM para criterios sin cifras.

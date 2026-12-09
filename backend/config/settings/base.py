@@ -173,6 +173,10 @@ OPENROUTER_MODEL = env("OPENROUTER_MODEL", "openrouter/auto")
 OPENROUTER_BASE_URL = env("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", "http://ollama:11434")
 OLLAMA_MODEL = env("OLLAMA_MODEL", "qwen3:8b")
+# Razonamiento previo de modelos como qwen3: vacío respeta el comportamiento del
+# modelo; `false` lo desactiva (respuestas mucho más rápidas en hardware modesto).
+_OLLAMA_REASONING = env("OLLAMA_REASONING", "").strip().lower()
+OLLAMA_REASONING = None if not _OLLAMA_REASONING else _OLLAMA_REASONING in ("1", "true", "yes")
 
 # --- Lotes y caducidad ---------------------------------------------------
 # Días naturales de antelación con los que se considera que un lote caduca

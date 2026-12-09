@@ -96,3 +96,23 @@ def test_handler_failure_is_reported_without_internal_details(monkeypatch):
     assert result.error == FAILURE_MESSAGE
     assert result.filtros == {"texto": "green", "limite": 20}
     assert "secreto" not in result.to_json()
+
+
+def _non_string_enums(schema, path=""):
+    if isinstance(schema, dict):
+        enum = schema.get("enum")
+        if enum and any(not isinstance(value, str) for value in enum):
+            yield path
+        for key, value in schema.items():
+            yield from _non_string_enums(value, f"{path}/{key}")
+    elif isinstance(schema, list):
+        for index, value in enumerate(schema):
+            yield from _non_string_enums(value, f"{path}[{index}]")
+
+
+@pytest.mark.parametrize("name", sorted(TOOLS_BY_NAME))
+def test_tool_schemas_only_use_string_enums(name):
+    """Gemini rechaza enums no textuales y con ellos todas las herramientas (H28)."""
+    schema = TOOLS_BY_NAME[name].schema.model_json_schema()
+
+    assert list(_non_string_enums(schema)) == []

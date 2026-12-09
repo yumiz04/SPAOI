@@ -59,7 +59,9 @@ class ChatResult:
 
 
 @dataclass(frozen=True)
-class _ToolCall:
+class ToolCall:
+    """Llamada a una herramienta: argumentos pedidos por el modelo y resultado."""
+
     herramienta: str
     argumentos: Any
     resultado: dict[str, Any]
@@ -67,10 +69,12 @@ class _ToolCall:
 
 
 @dataclass
-class _Trace:
+class AgentTrace:
+    """Resultado de una ejecución del agente."""
+
     answer: str
     items: list[dict[str, Any]] = field(default_factory=list)
-    calls: list[_ToolCall] = field(default_factory=list)
+    calls: list[ToolCall] = field(default_factory=list)
     tools_used: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
 
@@ -105,7 +109,7 @@ class AgentService:
             if isinstance(chat_model, BaseChatModel):
                 trace = self._run_agent(chat_model, message)
             else:
-                trace = _Trace(answer=provider.reply(self._plain_messages(message)))
+                trace = AgentTrace(answer=provider.reply(self._plain_messages(message)))
         except Exception as exc:  # noqa: BLE001 - el detalle nunca llega al usuario
             logger.error(
                 "Fallo del agente con el proveedor %s (%s).",
@@ -139,15 +143,24 @@ class AgentService:
         return [SystemMessage(content=system_prompt_for(message)), HumanMessage(content=message)]
 
     @staticmethod
-    def _run_agent(chat_model: BaseChatModel, message: str) -> _Trace:
-        agent = create_agent(
-            model=chat_model, tools=build_tools(), system_prompt=system_prompt_for(message)
-        )
-        state = agent.invoke(
-            {"messages": [HumanMessage(content=message)]},
-            {"recursion_limit": MAX_AGENT_STEPS},
-        )
-        return _trace_from_messages(state["messages"])
+    def _run_agent(chat_model: BaseChatModel, message: str) -> AgentTrace:
+        return run_agent(chat_model, message)
+
+
+def run_agent(chat_model: BaseChatModel, message: str) -> AgentTrace:
+    """Ejecuta el agente sobre ``message`` sin persistir nada.
+
+    Devuelve la respuesta y cada llamada a herramienta con sus argumentos y su
+    resultado estructurado. Lo usan el chat y la evaluación del agente (H28).
+    """
+    agent = create_agent(
+        model=chat_model, tools=build_tools(), system_prompt=system_prompt_for(message)
+    )
+    state = agent.invoke(
+        {"messages": [HumanMessage(content=message)]},
+        {"recursion_limit": MAX_AGENT_STEPS},
+    )
+    return _trace_from_messages(state["messages"])
 
 
 def system_prompt_for(message: str) -> str:
@@ -171,7 +184,7 @@ def _title_from(message: str) -> str:
 
 @transaction.atomic
 def _record_exchange(
-    user: Any, conversation: Conversacion | None, message: str, trace: _Trace
+    user: Any, conversation: Conversacion | None, message: str, trace: AgentTrace
 ) -> tuple[Conversacion, Mensaje]:
     """Guarda el turno del usuario, la respuesta y la auditoría de herramientas."""
     if conversation is None:
@@ -208,10 +221,10 @@ def _duration_ms(message: ToolMessage) -> int:
     return max(int(value), 0) if isinstance(value, int | float) else 0
 
 
-def _trace_from_messages(messages: list[BaseMessage]) -> _Trace:
+def _trace_from_messages(messages: list[BaseMessage]) -> AgentTrace:
     """Respuesta final y resultados de herramientas de una ejecución del agente."""
     final = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
-    trace = _Trace(answer=extract_text(final) if final is not None else "")
+    trace = AgentTrace(answer=extract_text(final) if final is not None else "")
     requested = {
         call["id"]: call.get("args")
         for msg in messages
@@ -234,7 +247,7 @@ def _trace_from_messages(messages: list[BaseMessage]) -> _Trace:
             result = {"ok": False, "data": None, "filtros": {}, "fuente": None, "error": None}
         trace.items.append({"herramienta": name, **result})
         trace.calls.append(
-            _ToolCall(
+            ToolCall(
                 herramienta=name,
                 argumentos=requested.get(msg.tool_call_id),
                 resultado=result,

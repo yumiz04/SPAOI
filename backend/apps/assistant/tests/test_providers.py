@@ -41,6 +41,17 @@ def test_extract_text_from_content_blocks():
     assert extract_text(message) == "primera\nsegunda"
 
 
+def test_extract_text_drops_reasoning_left_in_the_answer():
+    # qwen3 sin razonamiento en Ollama: razona igual y solo cierra la etiqueta.
+    unopened = AIMessage(
+        content="Okay, the user asks for 252 units.\n</think>\n\nHay 252 unidades."
+    )
+    wrapped = AIMessage(content="<think>razonando</think>Respuesta final.")
+
+    assert extract_text(unopened) == "Hay 252 unidades."
+    assert extract_text(wrapped) == "Respuesta final."
+
+
 @override_settings(LLM_PROVIDER="desconocido")
 def test_unknown_provider_raises_configuration_error():
     with pytest.raises(ProviderConfigurationError):
@@ -81,3 +92,16 @@ def test_ollama_provider_builds_without_network():
 
     assert provider.name == "ollama"
     assert provider.model
+
+
+@override_settings(LLM_PROVIDER="ollama", OLLAMA_REASONING=None)
+def test_ollama_keeps_the_model_reasoning_by_default():
+    assert build_provider().chat_model.reasoning is None
+
+
+@override_settings(LLM_PROVIDER="ollama", OLLAMA_REASONING=False)
+def test_ollama_reasoning_can_be_disabled():
+    provider = build_provider()
+
+    assert provider.chat_model.reasoning is False
+    assert provider.model.endswith("(sin razonamiento)")
